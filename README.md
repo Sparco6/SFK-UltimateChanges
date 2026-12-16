@@ -1,36 +1,32 @@
-# Ultimate Changes 2.1
+# Ultimate Changes 4.0 | Community playtest | Windows x64
 
-Live editor for Super Fantasy Kingdom 0.8.075 on Windows x64.
+[Download the Windows ZIP with BepInEx 5.4.23.6](https://github.com/Sparco6/SFK-UltimateChanges/releases/download/v4.0.0/UltimateChanges-4.0-Windows-x64.zip)
 
-**[Download the Windows ZIP with BepInEx](https://github.com/Sparco6/SFK-UltimateChanges/releases/download/v2.1.0/UltimateChanges-2.1-Windows-x64.zip)**
+Back up your saves and start with a spare profile. Built against Super Fantasy Kingdom 0.8.075. Offline checks passed. Live combat, payouts and save transitions still need playtesting.
 
-![Overview](Screenshots/01-Overview.jpg)
+## Getting started
 
-## Install
+1. Close the game. In Steam, open Manage → Browse local files.
+2. Extract the ZIP contents next to Super Fantasy Kingdom.exe. If BepInEx 5 x64 is already installed, copy only BepInEx/plugins/UltimateChanges and merge the supplied Preloader.Entrypoint settings into BepInEx/config/BepInEx.cfg.
+3. Launch through Steam. Press Insert for rules, language and the live editor. Try Evolution Mode, then Training Grounds → Specializations during daylight. Your first promotion locks the path.
+4. To uninstall, close the game and move UltimateChanges.dll outside BepInEx/plugins. Saved changes can persist. Keep your backups and the UC4 run files in BepInEx/config.
 
-1. Close the game and back up your saves.
-2. In Steam, right-click Super Fantasy Kingdom and choose **Manage → Browse local files**.
-3. Extract the Windows ZIP beside Super Fantasy Kingdom.exe. The BepInEx folder and winhttp.dll belong next to the executable.
-4. Launch the game and press **Insert**. Load a kingdom for run-specific fields.
+## What to try
 
-Already using BepInEx 5 x64? Copy only the UltimateChanges plugin folder into BepInEx/plugins and merge the supplied Preloader.Entrypoint settings into your BepInEx.cfg.
+- Combine daily rewards, Boss Rush and other campaign modes. Recruit monsters and try 16 specializations across three attack groups.
+- Build eight small facilities, six annexes and seven large buildings with three visual tiers. Large buildings use the four native tabs and material costs.
+- Try decrees, expeditions, the treasury, university research, spells and the daily arena. Arena duels are simulated. Spirits and turrets are temporary combat effects.
+- Check the income icon beside each building name. Each standalone facility contributes one unit at morning collection. Annexes keep the host's income.
 
-## Play
+| Income | Buildings |
+| --- | --- |
+| Coins | Advanced Blacksmith, Warehouse, Monster Laboratory, Royal Bank, Royal University |
+| Faith | Alchemist, Academy, Necromancer Tower, Wizard Tower, Grand Cathedral, Ancient Portal |
+| Happiness | Monster Barracks, Training Grounds, Grand Marketplace, Gladiator Arena |
 
-Search a category, enter a value and click **Apply**. **Lock** keeps supported values in place. Press **Insert** to close. The simulation continues while the menu is open.
+## Feedback
 
-- Edit kingdom level, Glory and map stars.
-- Adjust resources, time, unit stats, storage and quest progress.
-- Toggle faster workers, faster production, evening work, roads without Glory requirements and Skip Intro.
-- Freeze the clock while units keep moving.
-
-[Kingdom](Screenshots/02-Kingdom.jpg) · [Profile](Screenshots/03-Profile.jpg)
-
-English is the default. For Czech, set `Language = cs` under `[Interface]` in `BepInEx/config/local.sfk.ultimatechanges.cfg` and restart. Reset map stars by setting the matching Kingdom entry under MapStars to -1 with the game closed.
-
-The first field edit backs up disk saves to UltimateChanges-Backups. Undo restores values but cannot rewind gameplay. To remove the mod, close the game and move UltimateChanges.dll outside BepInEx/plugins. Saved changes persist.
-
-[Field coverage](ct-coverage.csv) lists static matches against the older Cheat Engine table. Availability varies by object. Individual edits have not all been tested.
+[Report an issue](https://github.com/Sparco6/SFK-UltimateChanges/issues) with your game version, kingdom, day, enabled modes, what you expected and steps to reproduce. Mention whether the issue appeared after loading a save.
 
 ## Build
 
@@ -45,3 +41,4 @@ Copy src/UltimateChanges.dll to BepInEx/plugins/UltimateChanges and use the rele
 ## Credits
 
 Unofficial community project inspired by BabyGroot’s Super Fantasy Kingdom.CT. Evening work adapted from [ButternCream’s No Breaks](https://github.com/ButternCream/SFK-Mods) under the [MIT license](SFK-Mods-LICENSE.txt). The ZIP includes [BepInEx](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6), dependency notices and UnityDoorstop source.
+
