@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using BepInEx;
@@ -7,12 +7,12 @@ using SuperFantasyKingdom;
 using UnityEngine;
 
 
-[BepInPlugin("local.sfk.ultimatechanges", "Ultimate Changes", "2.1.0")]
+[BepInPlugin("local.sfk.ultimatechanges", "Ultimate Changes", "4.0.0")]
 public partial class UltimateChanges : BaseUnityPlugin
 {
     internal static UltimateChanges Self;
     Harmony harmony;
-    UltimateChangesCanvas canvasDriver;
+    internal UltimateChangesCanvas canvasDriver;
     int canvasFrame = -1;
     bool backedUp;
 
@@ -22,20 +22,35 @@ public partial class UltimateChanges : BaseUnityPlugin
 
     const BindingFlags Flags = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
 
+    BepInEx.Configuration.ConfigEntry<string> language;
+    internal bool AutomaticLanguage{get{return language.Value=="auto";}}
+    internal void FollowGame(){language.Value="auto";SyncLanguage();}
+    internal void SyncLanguage(){
+        if(!AutomaticLanguage)return;
+        var locale=UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale;
+        UCText.Czech=locale!=null&&locale.Identifier.Code.StartsWith("cs",System.StringComparison.OrdinalIgnoreCase);
+    }
+    internal void SetLanguage(bool czech){
+        language.Value=czech?"cs":"en";
+        UCText.Czech=czech;
+    }
     public void Awake()
     {
-        Self = this; UCText.Czech = string.Equals(Config.Bind<string>("Interface","Language","en","en = English, cs = Czech. Restart after changing.").Value,"cs",System.StringComparison.OrdinalIgnoreCase);
+        Self = this; language=Config.Bind<string>("Interface","Language","auto","auto = game language with English fallback, en = English, cs = Czech.");
+        UCText.Czech=string.Equals(language.Value,"cs",System.StringComparison.OrdinalIgnoreCase);
         harmony = new Harmony("local.sfk.ultimatechanges");
         harmony.Patch(typeof(RaceDataManager).GetMethod("GetStars"), postfix: new HarmonyMethod(typeof(UltimateChanges), "MapStars"));
         harmony.Patch(typeof(ResourceManager).GetMethod("GetStars"), postfix: new HarmonyMethod(typeof(UltimateChanges), "MapStars"));
         harmony.Patch(AccessTools.Method(typeof(MainManager), "LoadingUnblock"), postfix: new HarmonyMethod(typeof(UltimateChanges), "GameTick"));
+        CampaignRules.Initialize(this);
         SetupEditor();
         InstallCheats();
+        CampaignRules.Install(harmony);
         GameObject host = new GameObject("Ultimate Changes Canvas Host");
         UnityEngine.Object.DontDestroyOnLoad(host);
         canvasDriver = host.AddComponent<UltimateChangesCanvas>();
         Canvas.willRenderCanvases += DriveCanvas;
-        Logger.LogInfo("Ultimate Changes 2.1 ready. Insert opens live dashboard. F8 is not used.");
+        Logger.LogInfo("Ultimate Changes 4.0 ready. Insert opens live dashboard. F8 is not used.");
     }
     internal int Kingdom { get { return MainManager.Instance == null ? -999 : (int)MainManager.Instance.GetSelectedKingdom(); } }
     void DriveCanvas()
@@ -52,13 +67,20 @@ public partial class UltimateChanges : BaseUnityPlugin
     }
     internal int OverrideStars
     {
-        get { return Kingdom == -999 ? -1 : Config.Bind<int>("MapStars", "Kingdom" + Kingdom, -1, "-1 = natural progression; 0..1000000 = override for map unlocks").Value; }
-        set { Config.Bind<int>("MapStars", "Kingdom" + Kingdom, -1).Value = value; Config.Save(); }
+        get {
+            if(Kingdom==-999||SettingsManager.Instance==null)return -1;
+            return Config.Bind<int>("MapStars",CampaignRules.StarKey(SettingsManager.Instance.GetProfile(),Kingdom),-1,"-1 = natural progression; 0..1000000 = override for this profile and kingdom").Value;
+        }
+        set {
+            if(Kingdom==-999||SettingsManager.Instance==null)throw new InvalidOperationException(UCText.Pick("No active profile.","Chybí aktivní profil."));
+            Config.Bind<int>("MapStars",CampaignRules.StarKey(SettingsManager.Instance.GetProfile(),Kingdom),-1).Value=value;Config.Save();
+        }
     }
     static void MapStars(ref int __result)
     {
         GameTick();
-        if (Self != null && Self.OverrideStars >= 0) __result = Self.OverrideStars;
+        int stars=Self==null?-1:Self.OverrideStars;
+        if(stars>=0)__result=stars;
     }
     static void GameTick() { if (Self != null) Self.DriveCanvas(); }
     // Input and UI live on a separate persistent Canvas component.
@@ -100,7 +122,7 @@ public partial class UltimateChanges : BaseUnityPlugin
     static int Number(string s, int min, int max)
     {
         int n;
-        if (!int.TryParse(s, out n) || n < min || n > max) throw new Exception("Zadej cele cislo " + min + UCText.Pick(" to "," az ") + max + ".");
+        if (!int.TryParse(s, out n) || n < min || n > max) throw new Exception("Zadej cele cislo " + min + UCText.Pick(" to "," až ") + max + ".");
         return n;
     }
     void Run(Action action)
@@ -116,4 +138,5 @@ public partial class UltimateChanges : BaseUnityPlugin
 }
 
 internal static class UCText { internal static bool Czech; internal static string Pick(string en,string cs){return Czech?cs:en;} }
+
 
