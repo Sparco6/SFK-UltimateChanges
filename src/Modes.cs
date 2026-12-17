@@ -13,8 +13,8 @@ internal sealed partial class Expedition
     public float RushSaveWait=-1;
     public int BossWins,BossClaims,LastVictoryDay,LastVictorySlot;
     public int LastRushBoss=-1,LastRushDay,LastRushSlot;
-    public int[] BossPicks=new int[6];
-    public int[] Picks=new int[6];
+    public int[] BossPicks=new int[8];
+    public int[] Picks=new int[8];
 }
 internal static partial class CampaignRules
 {
@@ -204,14 +204,13 @@ internal static partial class CampaignRules
     internal static bool DraftReady{get{return RewardReady||(RewardWindow&&Current.HasMode("Roguelike Draft")&&CampaignDay>=2&&Run.LastDraftDay<CampaignDay);}}
     internal static int[] Choices()
     {
-        int seed=RewardReady?unchecked(731+Run.BossClaims*7919):CampaignDay;
-        return DrawCards(Run.Run,seed);
+        return Offer().cards;
     }
     static int[] DrawCards(string runId,int seed)
     {
         foreach(char ch in runId)seed=unchecked(seed*31+ch);
         var random=new System.Random(seed);
-        var deck=new List<int>{0,1,2,3,4,5};
+        var deck=new List<int>{0,1,2,3,4,5,6,7};
         var draws=new int[3];
         for(int i=0;i<3;i++){int j=random.Next(deck.Count);draws[i]=deck[j];deck.RemoveAt(j);}
         return draws;
@@ -219,14 +218,20 @@ internal static partial class CampaignRules
     internal sealed class RewardOffer{
         readonly Expedition state;
         readonly bool boss;
-        readonly int index;
+        readonly int index,stamp;
         internal readonly int[] cards;
+        internal bool CanRewrite(){return DraftReady&&state==Run&&stamp<CampaignDay&&state.InkDay==stamp&&Built(25)&&Valid(Run,RewardReady,CampaignDay,cards[0]);}
+        internal void Rewrite(){
+            if(!CanRewrite())return;
+            Spend(0);state.InkDay=CampaignDay;state.InkBoss=boss;state.InkClaim=index;
+            state.InkOld=(int[])cards.Clone();state.Dirty=true;
+        }
         internal RewardOffer(Expedition run,bool isBoss,int day){
-            state=run;boss=isBoss;index=isBoss?run.BossClaims:day;
+            state=run;stamp=run.InkDay;boss=isBoss;index=isBoss?run.BossClaims:day;
             cards=DrawCards(run.Run,isBoss?unchecked(731+index*7919):index);
         }
         internal bool Valid(Expedition run,bool isBoss,int day,int card){
-            return state!=null&&state==run&&boss==isBoss&&Array.IndexOf(cards,card)>=0&&
+            return state!=null&&state==run&&stamp==run.InkDay&&boss==isBoss&&Array.IndexOf(cards,card)>=0&&
                 (boss?index==run.BossClaims&&index<run.BossWins:day>=2&&day==index&&run.LastDraftDay<day);
         }
         internal bool Apply(Expedition run,bool isBoss,int day,int card){
@@ -240,10 +245,44 @@ internal static partial class CampaignRules
             if(!DraftReady||!Valid(Run,RewardReady,CampaignDay,card))
                 throw new InvalidOperationException(UCText.Pick("Reopen rewards.","Znovu otevři odměny."));
             Spend(0);
-            WithVitals(delegate{Apply(Run,RewardReady,CampaignDay,card);});
+            if(card>=6){
+                var pool=card==6?TripRelics():DraftItems();
+                if(pool.Count==0)throw new InvalidOperationException(UCText.Pick("Reopen rewards.","Znovu otevři odměny."));
+                var key=pool[waveRandom.Next(pool.Count)];
+                if(card==6){
+                    if(RelicManager.Instance.AddRelic(key)==null)throw new InvalidOperationException(UCText.Pick("Relic unavailable","Relikvie nedostupná"));
+                }else ItemManager.Instance.SpawnDragItem(key,RaceManager.Instance.GetCastlePosition()+Vector2.down,false);
+                Apply(state,boss,index,card);
+            }else WithVitals(delegate{Apply(Run,RewardReady,CampaignDay,card);});
         }
     }
-    internal static RewardOffer Offer(){return new RewardOffer(Run,RewardReady,CampaignDay);}
+    static List<string> DraftItems(){
+        var a=AddressablesManager.Instance;
+        if(a==null||ItemManager.Instance==null||RaceManager.Instance==null)return new List<string>();
+        var items=a.GetAllItems();
+        return a.GetAllItemIdentifiers().FindAll(x=>!string.IsNullOrEmpty(x)&&items.ContainsKey(x)&&items[x]!=null);
+    }
+    internal static RewardOffer Offer(){
+        var offer=new RewardOffer(Run,RewardReady,CampaignDay);
+        for(int i=0;i<offer.cards.Length;i++){
+            int id=offer.cards[i];
+            if((id==6&&!CanHuntRelic())||(id==7&&DraftItems().Count==0)){
+                for(int j=0;j<6;j++)if(Array.IndexOf(offer.cards,j)<0){offer.cards[i]=j;break;}
+            }
+        }
+        if(Run.InkOld!=null&&Run.InkDay==CampaignDay&&Run.InkBoss==RewardReady&&Run.InkClaim==(RewardReady?Run.BossClaims:CampaignDay)){
+            var fresh=RewriteCards(Run.InkOld,CampaignDay,CanHuntRelic(),DraftItems().Count>0);
+            Array.Copy(fresh,offer.cards,3);
+        }
+        return offer;
+    }
+    static int[] RewriteCards(int[] old,int day,bool relic,bool item){
+        var pool=new List<int>();
+        for(int i=0;i<8;i++)if(Array.IndexOf(old,i)<0&&(i!=6||relic)&&(i!=7||item))pool.Add(i);
+        var random=new System.Random(day);int[] result=new int[3];
+        for(int i=0;i<3;i++){int j=random.Next(pool.Count);result[i]=pool[j];pool.RemoveAt(j);}
+        return result;
+    }
 #if UC_LOCAL_TEST
     internal static void PickCard(int card){Offer().Choose(card);}
 #endif

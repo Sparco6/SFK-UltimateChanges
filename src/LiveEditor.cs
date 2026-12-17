@@ -229,7 +229,7 @@ public sealed class EditorSession
         if(obj is ResourceManager)
         {
             var r=(ResourceManager)obj;int n=value is int?(int)value:0;
-            switch(f.Name){case "m_Coins":r.SetCoins(n);return;case "m_Shards":r.SetShards(n);return;case "m_SuperMetal":r.SetSuperMetal(n);return;case "m_GeologistBonus":r.SetGeologistBonus(n);return;case "m_EverythingIsFree":r.SetEverythingIsFree((bool)value);return;}
+            switch(f.Name){case "m_Coins":CampaignRules.SetBalance(r,n);return;case "m_Shards":r.SetShards(n);return;case "m_SuperMetal":r.SetSuperMetal(n);return;case "m_GeologistBonus":r.SetGeologistBonus(n);return;case "m_EverythingIsFree":r.SetEverythingIsFree((bool)value);return;}
         }
         if(obj is FaithManager&&f.Name=="m_Faith"){FaithManager r=(FaithManager)obj;r.AddFaith((int)value-(int)f.GetValue(obj));return;}
         if(obj is PermanentData&&f.Name=="stars"){PermanentDataManager.Instance.SetStars((int)value);if(ResourceManager.Instance!=null)ResourceManager.Instance.SetStarsPermanent((int)value);return;}
@@ -270,6 +270,13 @@ public sealed class EditorSession
     void AddMapStars(List<LiveEntry> list)
     {
         var r=ResourceManager.Instance;if(r==null)return;
+        var race=RaceDataManager.Instance;
+        if(race!=null&&Get(race,"m_RaceData")!=null){
+            Add(list,UCText.Pick("Currencies & resources","Měny a zdroje"),UCText.Pick("Crowns","Korunky"),race,typeof(int),
+                delegate{return race.GetCrowns();},delegate(object v){race.IncreaseCrowns((int)v-race.GetCrowns());},
+                0,1000000,"raceCrowns",UCText.Pick("Kingdom crowns","Korunky království"));
+            list[list.Count-1].CanHold=false;
+        }
         Add(list,UCText.Pick("Map unlocks","Odemknutí mapy"),UCText.Pick("Map stars","Hvězdy pro mapu"),r,typeof(int),delegate{return r.GetStars();},delegate(object v){mod.OverrideStars=(int)v;r.SetStars((int)v);},0,1000000,"mapStars",UCText.Pick("Overrides map stars for this kingdom. Earned progress is preserved.","Přepis počtu hvězd pro aktuální království; přirozený postup zůstává uložený."));
         list[list.Count-1].CanHold=false;
         list[list.Count-1].CaptureUndo=delegate{int previous=mod.OverrideStars,count=r.GetStars();return delegate{mod.OverrideStars=previous;r.SetStars(count);};};

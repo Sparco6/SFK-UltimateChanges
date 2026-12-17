@@ -172,11 +172,16 @@ internal static partial class CampaignRules
             UltimateChanges.Self.Report("Could not restore companion "+c.Species+": "+e.Message);
         }
     }
+    static SpriteRenderer AllyRenderer(UnitBase u){
+        var anim=u.GetUnitAnimator();
+        var body=anim==null?null:EditorSession.Get(anim,"m_SpriteRenderer") as SpriteRenderer;
+        return body!=null?body:u.GetSpriteRenderer();
+    }
     static void DressVisual(UnitBase u,MonsterBase model,int stage){
-        object anim=EditorSession.Get(u,"unitAnimator"),source=model.GetAnimator();
+        object anim=u.GetUnitAnimator(),source=model.GetAnimator();
         Sprite[] move=Appearance(model,stage);
         if(move==null||move.Length==0||move[0]==null)return;
-        var renderer=u.GetSpriteRenderer();
+        var renderer=AllyRenderer(u);
         if(renderer==null)return;
         var skin=new AllySkin{unit=u,body=renderer,portrait=move[0],stage=stage,species=model.GetEntityIdentifier()};
         skin.frames.Add(move[0]);
@@ -232,9 +237,12 @@ internal static partial class CampaignRules
                 var c=Companion(skin.unit);
                 if(c==null||c.Species!=skin.species||Mutation(skin.unit)!=skin.stage){expiredSkins.Add(pair.Key);continue;}
             }else if(look.Name!=skin.species){expiredSkins.Add(pair.Key);continue;}
-            if(!skin.body.isVisible||skin.unit.IsDead())continue;
+            if(!skin.body.gameObject.activeInHierarchy||skin.unit.IsDead())continue;
             var current=skin.body.sprite;
-            if(current!=null&&!skin.frames.Contains(current))skin.body.sprite=skin.portrait;
+            if(current==null||!skin.frames.Contains(current))skin.body.sprite=skin.portrait;
+            var alternate=skin.unit.GetSpriteRenderer();
+            if(alternate!=null&&alternate!=skin.body&&alternate.enabled&&alternate.sprite!=null&&!skin.frames.Contains(alternate.sprite))
+                alternate.sprite=skin.body.sprite;
         }
         foreach(int id in expiredSkins)skins.Remove(id);
     }
@@ -246,7 +254,7 @@ internal static partial class CampaignRules
             if(c==null)continue;
             AllySkin skin;
             int stage=Mutation(u);
-            if(skins.TryGetValue(u.GetInstanceID(),out skin)&&skin.unit==u&&skin.species==c.Species&&skin.stage==stage&&skin.body==u.GetSpriteRenderer())continue;
+            if(skins.TryGetValue(u.GetInstanceID(),out skin)&&skin.unit==u&&skin.species==c.Species&&skin.stage==stage&&skin.body==AllyRenderer(u))continue;
             var model=Model(c);
             if(model!=null)DressVisual(u,model,stage);
         }
@@ -291,7 +299,7 @@ internal static partial class CampaignRules
         try{
             u=manager.SpawnUnit(template.GetEntityIdentifier());
             if(u==null)throw new Exception(UCText.Pick("No free formation slot.","Chybí volné místo."));
-        }finally{if(u==null)ResourceManager.Instance.SetCoins(ResourceManager.Instance.GetCoins()+price);}
+        }finally{if(u==null)Credit(price);}
         WithVitals(delegate{
             Run.Allies[u.GetIdentifier()]=key;
             if(c.Raised>0)c.Raised--;
@@ -310,7 +318,8 @@ internal static partial class CampaignRules
     }
     internal static string AllyVitals(UnitBase u,bool cs){
         var h=u.GetHealth();
-        return "HP "+h.GetHitpoints().ToString("0.#")+"/"+h.GetMaxHealth().ToString("0.#")+
+        float max=h.GetMaxHealth();
+        return (max<0?"Mana ":"HP ")+Math.Abs(h.GetHitpoints()).ToString("0.#")+"/"+Math.Abs(max).ToString("0.#")+
             (cs?"  Útok ":"  ATK ")+u.GetStats().damage.Value.ToString("0.#");
     }
     internal const int EvolutionPercent=15;
@@ -371,6 +380,14 @@ internal static partial class CampaignRules
 
         }catch(Exception e){UltimateChanges.Self.Report("Tavern appearance: "+e);}
     }
+    static void AllyIdle(UnitBase __instance,ref Sprite[] __result){
+        AllySkin skin;
+        if(!skins.TryGetValue(__instance.GetInstanceID(),out skin)||skin.unit!=__instance||skin.portrait==null)return;
+        if(__result!=null&&__result.Length>0&&skin.frames.Contains(__result[0]))return;
+        int n=__result==null?1:Math.Max(1,__result.Length);
+        __result=new Sprite[n];
+        for(int i=0;i<n;i++)__result[i]=skin.portrait;
+    }
     static void AllyIcon(Entity __instance,ref Sprite __result){
         var u=__instance as UnitBase;
         if(u==null)return;
@@ -391,14 +408,14 @@ internal static partial class CampaignRules
     static void AllyStats(UnitBase u,string kind,ref float value)
     {
         var c=Companion(u);if(c==null)return;
-        if(kind=="damage"||kind=="armor"||(kind=="hp"&&value>0))
+        if(kind=="damage"||kind=="armor"||(kind=="hp"&&value!=0))
             value=CompanionValue(c,kind,value,Mutation(u));
     }
     internal static float CompanionValue(Captive c,string kind,float basis,int stage){
         if(kind=="armor")return basis+c.Tier*2;
         float bonus=1+EvolutionPercent*stage/100f;
         if(kind=="damage")return (basis+(float)Math.Sqrt(c.Power))*bonus;
-        if(kind=="hp")return (basis+(float)Math.Sqrt(c.Health)*2)*bonus;
+        if(kind=="hp")return (basis<0?-1:1)*(Math.Abs(basis)+(float)Math.Sqrt(c.Health)*2)*bonus;
         return basis;
     }
 }

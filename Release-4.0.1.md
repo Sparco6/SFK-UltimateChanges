@@ -1,0 +1,10 @@
+- All 56 ranked units now get three blue stars after gold, with a unique ability at the third blue star.
+- The Human kingdom gains ten connected building plots unlocked between 1,100 and 1,900 fame.
+- The five-tier Workers' Lodge adds three workers per tier.
+- Four new annexes add daily food and happiness, item crafting, reward rerolls and gear enchantments.
+- Run rewards can now include a random item or relic.
+- Royal University, the Advanced Blacksmith and the Academy gain new production, healing and combat effects.
+- Castle storage upgrades to 64 and 128 now use the native upgrade panel.
+- Recruitment now uses the captured monster's appearance and training previews explain specialization effects.
+- The live editor adds crown controls and a confirmation step for unlocking all quest units.
+- The resource bar, building placement and keyboard handling have been adjusted.

@@ -59,7 +59,7 @@ internal static partial class CampaignRules {
         if(path=="Blood Mage"){
             var h=u.GetHealth();float price=h.GetMaxHealth()*.05f;
             Talent t=TalentFor(u,path);
-            if(Time.time>=t.next&&h.GetHitpoints()>price+1){
+            if(price>0&&Time.time>=t.next&&h.GetHitpoints()>price+1){
                 t.next=Time.time+2;h.SetHitPoints(h.GetHitpoints()-price);hit.damageAmount*=1.6f;
             }
         }
@@ -99,6 +99,7 @@ internal static partial class CampaignRules {
         if(enemies.Count==0)return;
         foreach(var u in army){
             if(!ActiveFighter(u))continue;
+            BluePulse(u);
             string path=Specialty(u);
             if(path!="Assassin"&&path!="Druid"&&path!="Engineer"&&path!="Summoner"&&path!="Necromancer")continue;
             var t=TalentFor(u,path);float now=Time.time;
@@ -215,7 +216,13 @@ internal static partial class CampaignRules
            !statuses.HasStatusType(StatusType.Charm)&&!statuses.HasStatusType(StatusType.ImmunityAll)&&waveRandom.NextDouble()*100<charm){
             __state.Charm=true;__state.Target=enemy;__state.Attacker=source;__state.Id=enemy.GetIdentifier();
         }
+        if(Run!=null&&(Run.Forge>0||Run.Research>0||Study(2)>0)){
+            __state.Attacker=source;__state.Target=enemy;__state.Id=enemy.GetIdentifier();
+        }
         var veteran=Record(source);
+        if(veteran!=null&&(veteran.Blue==3||veteran.Rune!=0)){
+            __state.Attacker=source;__state.Target=enemy;__state.Id=enemy.GetIdentifier();
+        }
         var companion=Companion(source);
         TalentAttack(source,enemy,Specialty(source),ref __0,ref __state);
         DamageElement school=DamageElement.None;
@@ -244,7 +251,7 @@ internal static partial class CampaignRules
             __0.damageElement=(DamageElement)forced;
             if(__state.Proc!=DamageElement.None)__state.Proc=__0.damageElement;
         }
-        if(__0.damageElement!=DamageElement.None)__0.damageAmount*=(Law(Arcane)?1.2f:1f)*(1+.1f*Study(2));
+        if(__0.damageElement!=DamageElement.None)__0.damageAmount*=(Law(Arcane)?1.2f:1f);
         if(__state.Proc!=DamageElement.None){__state.Attacker=source;__state.Target=enemy;__state.Id=enemy.GetIdentifier();}
         if(Current.ScoutType!=null||Current.ShatterType!=null){
             HitWindow active;
@@ -324,6 +331,8 @@ internal static partial class CampaignRules
         try{
             __state.BeatDamage=__result;
             ResolveTechnique(__state);
+            ResolveWork(__state);
+            BlueImpact(__state);
             MonsterBase target=__state.Target;
             if((__state.Mark||__state.Shards)&&target!=null&&target.GetIdentifier()==__state.Id){
                 var hit=windows.GetValue(target,delegate(MonsterBase m){return new HitWindow();});
@@ -444,5 +453,215 @@ internal static partial class CampaignRules
         h.Patch(AccessTools.Method(typeof(MonsterBaseHealth),"ReceiveDamage"),prefix:Patch("BeforeHit"),postfix:Patch("AfterHit"));
         h.Patch(AccessTools.Method(typeof(StatusManager),"AddStatusInternally"),prefix:Patch("ModifyStatus"));
         h.Patch(AccessTools.Method(typeof(CombatManager),"GetCharmRange"),postfix:Patch("CharmDistance"));
+    }
+}
+
+internal static partial class CampaignRules {
+    enum Art {none,volley,slash,fire,ice,shock,venom,wet,light,fear,stun,drain,heal,ward}
+    sealed class BlueSkill {
+        internal readonly int every,targets;
+        internal readonly Art main,extra;
+        internal readonly bool timed;
+        internal BlueSkill(int n,int count,Art a,Art b,bool pulse){every=n;targets=count;main=a;extra=b;timed=pulse;}
+    }
+    static readonly Dictionary<string,BlueSkill> blueBook=new Dictionary<string,BlueSkill>(StringComparer.OrdinalIgnoreCase){
+        {"Abomination",new BlueSkill(4,3,Art.venom,Art.drain,false)},
+        {"Angel",new BlueSkill(6,3,Art.light,Art.heal,true)},
+        {"Archer",new BlueSkill(3,2,Art.volley,Art.none,false)},
+        {"Banshee",new BlueSkill(5,3,Art.fear,Art.none,false)},
+        {"Bard",new BlueSkill(5,1,Art.light,Art.ward,true)},
+        {"Bee",new BlueSkill(3,2,Art.venom,Art.none,false)},
+        {"Berserker",new BlueSkill(4,3,Art.slash,Art.drain,false)},
+        {"Brute",new BlueSkill(3,2,Art.stun,Art.none,false)},
+        {"Clown",new BlueSkill(4,1,Art.fear,Art.shock,false)},
+        {"Colossus",new BlueSkill(5,4,Art.stun,Art.ward,false)},
+        {"Crossbowman",new BlueSkill(4,3,Art.volley,Art.shock,false)},
+        {"Cyclops",new BlueSkill(4,4,Art.slash,Art.none,false)},
+        {"Dancer",new BlueSkill(4,2,Art.wet,Art.heal,true)},
+        {"Deathpriest",new BlueSkill(5,2,Art.fear,Art.drain,true)},
+        {"Devil",new BlueSkill(4,3,Art.fire,Art.fear,false)},
+        {"Dinosaur",new BlueSkill(5,4,Art.slash,Art.fear,false)},
+        {"Djinn",new BlueSkill(4,3,Art.shock,Art.wet,false)},
+        {"Druid",new BlueSkill(6,3,Art.venom,Art.heal,true)},
+        {"Dryad",new BlueSkill(5,2,Art.venom,Art.ward,true)},
+        {"Efreet",new BlueSkill(3,3,Art.fire,Art.none,false)},
+        {"Flamewalker",new BlueSkill(4,4,Art.fire,Art.none,false)},
+        {"FrostMage",new BlueSkill(4,3,Art.ice,Art.none,false)},
+        {"Ghost",new BlueSkill(3,1,Art.fear,Art.drain,false)},
+        {"Ghoul",new BlueSkill(3,1,Art.venom,Art.drain,false)},
+        {"Gremlin",new BlueSkill(4,2,Art.shock,Art.stun,false)},
+        {"Griffin",new BlueSkill(3,2,Art.volley,Art.shock,false)},
+        {"Halfling",new BlueSkill(2,1,Art.volley,Art.none,false)},
+        {"Headless",new BlueSkill(4,2,Art.fear,Art.slash,false)},
+        {"Jailer",new BlueSkill(4,2,Art.stun,Art.ice,false)},
+        {"Jester",new BlueSkill(5,2,Art.shock,Art.fear,true)},
+        {"Jouster",new BlueSkill(3,2,Art.slash,Art.stun,false)},
+        {"Leech",new BlueSkill(2,1,Art.wet,Art.drain,false)},
+        {"Lich",new BlueSkill(5,3,Art.ice,Art.drain,false)},
+        {"Magus",new BlueSkill(4,2,Art.fire,Art.shock,false)},
+        {"Marksman",new BlueSkill(3,1,Art.volley,Art.stun,false)},
+        {"Mechanic",new BlueSkill(5,2,Art.shock,Art.ward,true)},
+        {"Miner",new BlueSkill(5,3,Art.stun,Art.none,true)},
+        {"Minotaur",new BlueSkill(4,3,Art.stun,Art.slash,false)},
+        {"Monk",new BlueSkill(4,1,Art.light,Art.heal,true)},
+        {"Observer",new BlueSkill(5,4,Art.light,Art.none,true)},
+        {"Paladin",new BlueSkill(4,2,Art.light,Art.ward,false)},
+        {"Pixie",new BlueSkill(4,1,Art.ice,Art.heal,true)},
+        {"Psion",new BlueSkill(4,3,Art.fear,Art.shock,false)},
+        {"Rogue",new BlueSkill(3,1,Art.volley,Art.venom,false)},
+        {"Runescribe",new BlueSkill(6,3,Art.fire,Art.ward,true)},
+        {"Satyr",new BlueSkill(5,3,Art.wet,Art.shock,true)},
+        {"Shaman",new BlueSkill(6,3,Art.shock,Art.heal,true)},
+        {"Shroom",new BlueSkill(5,5,Art.venom,Art.none,true)},
+        {"Spearman",new BlueSkill(3,3,Art.slash,Art.none,false)},
+        {"StormCaller",new BlueSkill(4,5,Art.shock,Art.none,false)},
+        {"Succubus",new BlueSkill(4,2,Art.fear,Art.heal,false)},
+        {"Swordsman",new BlueSkill(3,2,Art.slash,Art.none,false)},
+        {"Treant",new BlueSkill(5,2,Art.stun,Art.heal,true)},
+        {"Troll",new BlueSkill(4,2,Art.stun,Art.drain,false)},
+        {"Vampire",new BlueSkill(3,2,Art.slash,Art.drain,false)},
+        {"Werewolf",new BlueSkill(3,2,Art.slash,Art.fear,false)},
+        {"AlienEgg",new BlueSkill(6,2,Art.venom,Art.none,true)},
+        {"Ballista",new BlueSkill(3,4,Art.volley,Art.none,false)},
+        {"BoneSpikes",new BlueSkill(4,3,Art.slash,Art.venom,false)},
+        {"BookBloat",new BlueSkill(5,1,Art.fear,Art.heal,true)},
+        {"BookGolem",new BlueSkill(5,1,Art.light,Art.stun,true)},
+        {"Brazier",new BlueSkill(6,4,Art.fire,Art.none,true)},
+        {"Cannon",new BlueSkill(4,2,Art.volley,Art.fire,false)},
+        {"Catapult",new BlueSkill(5,4,Art.volley,Art.stun,false)},
+        {"DarkElemental",new BlueSkill(3,2,Art.fear,Art.none,false)},
+        {"DarkPylon",new BlueSkill(6,4,Art.fear,Art.none,true)},
+        {"EarthElemental",new BlueSkill(4,3,Art.stun,Art.none,false)},
+        {"FaithTree",new BlueSkill(7,4,Art.light,Art.ward,true)},
+        {"FireElemental",new BlueSkill(3,2,Art.fire,Art.none,false)},
+        {"FlameThrower",new BlueSkill(5,5,Art.fire,Art.none,false)},
+        {"IceElemental",new BlueSkill(3,2,Art.ice,Art.none,false)},
+        {"LightningElemental",new BlueSkill(3,3,Art.shock,Art.none,false)},
+        {"Palisade",new BlueSkill(6,2,Art.stun,Art.ward,true)},
+        {"Scarecrow",new BlueSkill(7,5,Art.fear,Art.none,true)},
+        {"TeslaCoil",new BlueSkill(5,4,Art.shock,Art.none,true)},
+        {"Trebuchet",new BlueSkill(5,5,Art.volley,Art.fire,false)},
+        {"WaterElemental",new BlueSkill(3,3,Art.wet,Art.none,false)},
+        {"WindElemental",new BlueSkill(3,3,Art.volley,Art.none,false)},
+    };
+    static BlueSkill LookupBlue(string id){
+        string key=(id??"").Substring((id??"").LastIndexOf('/')+1).Replace(" ","").Replace("_","").Replace("(Clone)","").TrimEnd('1','2','3');
+        BlueSkill skill;
+        if(blueBook.TryGetValue(key,out skill))return skill;
+        return key.StartsWith("Unit",StringComparison.OrdinalIgnoreCase)&&blueBook.TryGetValue(key.Substring(4),out skill)?skill:null;
+    }
+    static BlueSkill BlueFor(UnitBase u){
+        return LookupBlue(u.GetEntityIdentifier())??LookupBlue(u.name)??LookupBlue(u.GetType().Name)??blueBook["Swordsman"];
+    }
+    static readonly string[] blueCZ={"","Salva","Sek","Oheň","Mráz","Výboj","Jed","Voda","Záře","Strach","Omráčení","léčení sebe","léčení spojence","štít spojence"};
+    static readonly string[] blueEN={"","Volley","Cleave","Burn","Freeze","Shock","Poison","Wet","Radiance","Fear","Stun","leech","ally heal","ally shield"};
+    static string BlueLabel(BlueSkill s,bool cs){
+        var names=cs?blueCZ:blueEN;
+        return names[(int)s.main]+" ×"+s.targets+(s.extra==Art.none?"":" + "+names[(int)s.extra])+"\n"+(s.timed?(cs?"Po ":"Every ")+s.every+" s":cs?"Každý "+s.every+". zásah":"Every "+s.every+" hits");
+    }
+    sealed class BlueClock {internal Expedition run;internal int count,rune;internal float next;internal BlueSkill skill;}
+    static readonly ConditionalWeakTable<UnitBase,BlueClock> blueTimers=new ConditionalWeakTable<UnitBase,BlueClock>();
+    static BlueClock ClockFor(UnitBase u){
+        var clock=blueTimers.GetOrCreateValue(u);
+        if(clock.run!=Run){clock.run=Run;clock.next=0;clock.count=clock.rune=0;clock.skill=BlueFor(u);}
+        return clock;
+    }
+    static bool Master(UnitBase u,Veteran v){
+        return v!=null&&v.Blue==3&&!u.IsHero()&&u.GetRank()==3&&Companion(u)==null;
+    }
+    static void BluePulse(UnitBase u){
+        if(!Master(u,Record(u)))return;
+        var clock=ClockFor(u);
+        if(!clock.skill.timed||Time.time<clock.next)return;
+        clock.next=Time.time+clock.skill.every;
+        ReleaseBlue(u,clock.skill,null,u.GetStats().damage.Value);
+    }
+    static void BlueImpact(Reaction hit){
+        var u=hit.Attacker;var v=Record(u);
+        if(v==null||!ActiveFighter(u))return;
+        var m=hit.Target;
+        if(m==null||m.GetIdentifier()!=hit.Id)return;
+        if(v.Rune>0&&GearMatches(u.GetItems(),v.RuneSlot,v.RuneItem)&&m.GetHealth().IsAlive()){
+            var timer=ClockFor(u);
+            if(Cycle(ref timer.rune,3))Inflict(m,u,v.Rune==1?DamageElement.Fire:v.Rune==2?DamageElement.Ice:v.Rune==3?DamageElement.Electric:DamageElement.Poison,hit.BeatDamage);
+        }
+        if(!Master(u,v))return;
+        var clock=ClockFor(u);
+        if(!clock.skill.timed&&Cycle(ref clock.count,clock.skill.every))ReleaseBlue(u,clock.skill,m,hit.BeatDamage);
+    }
+    static void ReleaseBlue(UnitBase u,BlueSkill skill,MonsterBase original,float power){
+        if(CombatManager.Instance==null)return;
+        var center=original==null?u.transform.position:original.transform.position;
+        bool volley=skill.main==Art.volley||skill.main==Art.slash;
+        float radius=skill.timed?9:skill.main==Art.slash?3:6;
+        var pool=new List<MonsterBase>();
+        foreach(var m in CombatManager.Instance.GetAllMonsters()){
+            if(m==null||!m.GetHealth().IsAlive()||(volley&&m==original))continue;
+            if((m.transform.position-center).sqrMagnitude<=radius*radius)pool.Add(m);
+        }
+        pool.Sort((a,b)=>(a.transform.position-center).sqrMagnitude.CompareTo((b.transform.position-center).sqrMagnitude));
+        if(!volley&&original!=null&&pool.Remove(original))pool.Insert(0,original);
+        for(int i=0;i<Math.Min(skill.targets,pool.Count);i++){
+            var m=pool[i];
+            if(m==null||!m.GetHealth().IsAlive())continue;
+            BlueStrike(skill.main,u,m,Math.Max(1,power));
+            if(skill.extra>Art.none&&skill.extra<Art.drain&&m!=null&&m.GetHealth().IsAlive())BlueStrike(skill.extra,u,m,Math.Max(1,power));
+        }
+        if(skill.extra<Art.drain)return;
+        UnitBase patient=null;float low=1;
+        foreach(var ally in UnitManager.Instance.GetAllUnits()){
+            if(!ActiveFighter(ally)||skill.extra==Art.drain&&ally!=u)continue;
+            var h=ally.GetHealth();
+            if(h==null||!h.IsAlive()||h.GetMaxHealth()<=0||skill.extra==Art.ward&&h.GetMaxShield()<=0)continue;
+            float f=skill.extra==Art.ward?h.GetShieldPercentageAbs():h.GetHitpoints()/h.GetMaxHealth();
+            if(f<low){low=f;patient=ally;}
+        }
+        if(patient==null)return;
+        var health=patient.GetHealth();
+        if(skill.extra==Art.ward)health.SetShieldPercentage(Math.Min(1,low+.2f));
+        else health.SetHitPoints(Math.Min(health.GetMaxHealth(),health.GetHitpoints()+Math.Max(2,health.GetMaxHealth()*.06f)));
+    }
+    static void BlueStrike(Art art,UnitBase u,MonsterBase m,float power){
+        if(art==Art.volley||art==Art.slash){
+            m.GetHealth().ReceiveDamage(new Damage{origin=u,originIdentifier=u.GetIdentifier(),damageAmount=power*.45f,damageType=DamageTypes.Magic,isStatus=true},false,false);
+            return;
+        }
+        Inflict(m,u,art==Art.fire?DamageElement.Fire:art==Art.ice?DamageElement.Ice:art==Art.shock?DamageElement.Electric:
+            art==Art.venom?DamageElement.Poison:art==Art.wet?DamageElement.Water:art==Art.light?DamageElement.Light:art==Art.fear?DamageElement.Dark:DamageElement.Earth,power);
+    }
+    sealed class HitCycle {internal Expedition state;internal int forge,aid,runes;}
+    static readonly ConditionalWeakTable<UnitBase,HitCycle> cycles=new ConditionalWeakTable<UnitBase,HitCycle>();
+    static int WorkInterval(int level){return level<=0?0:12-Math.Min(level,10);}
+    internal static string WorkHint(int level,bool smith,bool cs){
+        int next=WorkInterval(Math.Min(10,level+1));
+        return (cs?(smith?"Omráčí":"Léčí 2 HP"):(smith?"Stun":"Heal 2 HP"))+(cs?" po ":" every ")+next+(cs?" zás.":" hits");
+    }
+    static bool Cycle(ref int count,int every){
+        if(every<=0||++count<every)return false;
+        count=0;return true;
+    }
+    static void ResolveWork(Reaction hit){
+        if(Run==null||!ActiveFighter(hit.Attacker)||(Run.Forge==0&&Run.Research==0&&Study(2)==0))return;
+        var c=cycles.GetOrCreateValue(hit.Attacker);
+        if(c.state!=Run){c.state=Run;c.forge=c.aid=c.runes=0;}
+        if(Cycle(ref c.aid,WorkInterval(Run.Research))){
+            UnitBase patient=null;float lowest=1;
+            foreach(var u in UnitManager.Instance.GetAllUnits()){
+                if(!ActiveFighter(u))continue;
+                var h=u.GetHealth();if(h==null||!h.IsAlive()||h.GetMaxHealth()<=0)continue;
+                float fraction=h.GetHitpoints()/h.GetMaxHealth();
+                if(fraction<lowest){lowest=fraction;patient=u;}
+            }
+            if(patient!=null){var h=patient.GetHealth();h.SetHitPoints(Math.Min(h.GetMaxHealth(),h.GetHitpoints()+2));}
+        }
+        var target=hit.Target;
+        if(target==null||target.GetIdentifier()!=hit.Id||!target.GetHealth().IsAlive())return;
+        if(!target.IsBoss()&&Cycle(ref c.forge,WorkInterval(Run.Forge)))Inflict(target,hit.Attacker,DamageElement.Earth,hit.BeatDamage);
+        if(Study(2)>0){
+            c.runes=c.runes%60+1;
+            if(c.runes%6==0)Inflict(target,hit.Attacker,DamageElement.Fire,hit.BeatDamage);
+            if(Study(2)>=2&&c.runes%5==0)Inflict(target,hit.Attacker,DamageElement.Electric,hit.BeatDamage);
+            if(Study(2)>=3&&c.runes%4==0)Inflict(target,hit.Attacker,DamageElement.Ice,hit.BeatDamage);
+        }
     }
 }

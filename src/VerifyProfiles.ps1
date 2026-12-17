@@ -324,7 +324,7 @@ foreach($index in 0..127){
     $seed=731+7919*$index
     $first=$draw.Invoke($null,@($state.Run,$seed))
     $second=$draw.Invoke($null,@($again.Run,$seed))
-    if($first.Length -ne 3 -or ($first|Sort-Object -Unique).Count -ne 3 -or ($first -join ',') -ne ($second -join ',') -or ($first|Where-Object {$_ -lt 0 -or $_ -ge 6})){throw "Reward draw failed at $index"}
+    if($first.Length -ne 3 -or ($first|Sort-Object -Unique).Count -ne 3 -or ($first -join ',') -ne ($second -join ',') -or ($first|Where-Object {$_ -lt 0 -or $_ -ge 8})){throw "Reward draw failed at $index"}
 }
 'Validated 128 distinct-card offers across JSON reload'
 # Exercise the exact sidecar writer on synthetic data only.
@@ -340,6 +340,9 @@ try{
     $record.FallenKey='entity/Slime'
     $record.Fallen=[Newtonsoft.Json.JsonConvert]::DeserializeObject('{"Species":"Slime","Element":1,"Health":72,"Power":14}',$assembly.GetType("Captive"),$settings)
     $record.Forge=3
+    $blueVet=[Activator]::CreateInstance($assembly.GetType("Veteran"),$true)
+    $blueVet.Blue=3
+    $record.Veterans[777]=$blueVet
     $writer.Invoke($null,@($diskPath,$record,'demo'))
     $record.BossClaims++
     $record.BossPicks[3]++
@@ -348,6 +351,7 @@ try{
     $previous=$reader.Invoke($null,@(($diskPath+'.bak'),'demo'))
     $latest=$reader.Invoke($null,@($diskPath,'demo'))
     if($previous.BossClaims -ne 3 -or $latest.BossClaims -ne 4 -or $latest.BossPicks[3] -ne 1 -or $latest.Paid['Well@0,0'] -ne 22 -or $latest.BaitDay -ne 12 -or $latest.TrainingDay -ne 13 -or $latest.Forge -ne 3){throw 'Disk state mismatch'}
+    if($latest.Veterans[777].Blue -ne 3){throw "Lost blue stars"}
     if($latest.Remains -ne 17 -or $latest.Catalysts -ne 4 -or $latest.Fallen.Species -ne 'Slime' -or $latest.FallenKey -ne 'entity/Slime' -or $latest.Pens['entity/Slime'].Raised -ne 1){throw 'Tower or stock state mismatch'}
     $record.Forge=11
     $rejected=$false
@@ -374,14 +378,14 @@ $hints=$canvas.GetMethod("FacilityHints",$flags)
 foreach($cs in @($false,$true)){
     $names=$labels.Invoke($null,@($cs))
     $details=$hints.Invoke($null,@($cs))
-    if($names.Length -ne 22 -or $details.Length -ne 22 -or ($names | Sort-Object -Unique).Count -ne 22){throw 'Missing facility labels'}
-    for($i=1;$i -le 14;$i++){
+    if($names.Length -ne 27 -or $details.Length -ne 27 -or ($names | Sort-Object -Unique).Count -ne 27){throw 'Missing facility labels'}
+    for($i=1;$i -le 26;$i++){
         if(!$names[$i] -or !$details[$i] -or $names[$i] -match 'Decoration|Výzdoba'){throw "Bad facility label $i"}
     }
     if($cs -and ($names[5] -ne 'Sklad' -or $names[6] -ne 'Laboratoř monster')){throw 'Wrong Czech labels'}
     if(!$cs -and ($names[5] -ne 'Warehouse' -or $names[6] -ne 'Monster Laboratory')){throw 'Wrong English labels'}
 }
-'Validated names and descriptions for eight facilities and six extensions in both languages'
+'Validated names and descriptions for sixteen facilities and ten extensions in both languages'
 
 
 
@@ -993,7 +997,7 @@ foreach($bossOffer in $false,$true){
         $pick=$drawn[$d%3]
         if(($drawn -join ',') -ne ($offerCards.GetValue($dashboard) -join ',')){throw 'Offer UI mismatch'}
         if($applyOffer.Invoke($native,@($ledger,(!$bossOffer),$d,$pick))){throw 'Changed mode accepted'}
-        if($applyOffer.Invoke($native,@($ledger,$bossOffer,$d,6))){throw 'Unknown reward accepted'}
+        if($applyOffer.Invoke($native,@($ledger,$bossOffer,$d,8))){throw 'Unknown reward accepted'}
         if(!$bossOffer -and $applyOffer.Invoke($native,@($ledger,$bossOffer,($d+1),$pick))){throw 'Expired draft'}
         if(!$applyOffer.Invoke($native,@($ledger,$bossOffer,$d,$pick))){throw 'Reward not claimed'}
         foreach($oldCard in $drawn){
@@ -1005,9 +1009,9 @@ foreach($bossOffer in $false,$true){
 }
 $artField=$canvas.GetField("rewardArt",$flags)
 $icons=$artField.GetValue($null)
-if(($icons | Sort-Object -Unique).Count -ne 6){throw 'Reward icon count'}
+if(($icons | Sort-Object -Unique).Count -ne 8){throw 'Reward icon count'}
 foreach($sprite in $icons){if($sprite -notmatch '^[.#wsgcbr]{11}(/[.#wsgcbr]{11}){10}$'){throw 'Reward pixel data'}}
-'Verified 200 shared offers, 600 duplicate claims rejected and six reward icons'
+'Verified 200 shared offers, 600 duplicate claims rejected and eight reward icons'
 
 
 $latchType=$canvas.GetNestedType("InsertLatch",[Reflection.BindingFlags]::NonPublic)
@@ -1623,7 +1627,7 @@ foreach($maskModes in 0..1023){
         if($hasMode.Invoke($combo,@($allModes[$bit])) -ne [bool]($maskModes -band (1 -shl ($bit-1)))){throw "Combination mismatch $maskModes"}
     }
     $sumCards=0
-    foreach($idx in 0..5){$sumCards+=$combinedCards.Invoke($null,@($combo,$rewardState,$idx,$true))}
+    foreach($idx in 0..7){$sumCards+=$combinedCards.Invoke($null,@($combo,$rewardState,$idx,$true))}
     if($sumCards -ne ([int][bool]($maskModes -band 8)+[int][bool]($maskModes -band 32))){throw "Card count mismatch $maskModes"}
     if($combo.ExtraModes.Count){
         $nextMode=$combo.ExtraModes[0]
@@ -1641,6 +1645,8 @@ try {
     $calls=($shieldType.Methods.Body.Instructions | ForEach-Object ToString) -join "`n"
     if($calls -match 'PlayerInput::(Dea|A)ctivateInput|InputActionMap::(Enable|Disable)'){throw 'Editor changed gameplay map state'}
     if($calls -match 'bindingMask|PlayerInput::'){throw 'Editor altered player bindings'}
+    if($calls -match 'Behaviour::set_enabled|FindObjectsOfType'){throw 'Editor must leave native event systems enabled'}
+    if($calls -notmatch 'EventSystem::set_current'){throw 'Missing editor event routing'}
     $gate=$uiType.Methods|Where-Object Name -eq AllowGameInput
     if(($gate.Body.Instructions -join " ") -notmatch 'get_activeInHierarchy'){throw 'Missing visibility gate'}
     foreach($name in 'Tick','OnDisable','OnDestroy'){
@@ -1667,6 +1673,16 @@ foreach($kind in "hp","damage"){
 }
 if($evoFraction.Invoke($null,@([single]10,[single]25,[single]0)) -ne 0){throw 'Evolution revived dead unit'}
 'Verified ten Abomination evolutions, damage, HP and wounds'
+$mana=$compValue.Invoke($null,@($sample,'hp',[single]-23,0))
+foreach($stage in 1..10){
+    $nextMana=$compValue.Invoke($null,@($sample,'hp',[single]-23,$stage))
+    $equivalent=$compValue.Invoke($null,@($sample,'hp',[single]23,$stage))
+    if($nextMana -ge $mana -or $nextMana -ne -$equivalent){throw "Signed mana growth $stage"}
+    $ratio=$evoFraction.Invoke($null,@($mana,$nextMana,[single]0.5))
+    if([math]::Abs($nextMana*(1-$ratio)-$mana*.5) -gt .001){throw "Mana deficit changed $stage"}
+    $mana=$nextMana
+}
+'Verified ten signed mana upgrades and missing mana'
 $skinDll=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $PSScriptRoot 'UltimateChanges.dll'))
 try {
     foreach($link in @('CampaignRules Portrait Appearance','CampaignRules DressVisual Appearance','CampaignRules RestoreParty Dress','CampaignRules Tick CheckAllySkins','UltimateChangesCanvas LateUpdate KeepAllySkins')){
@@ -1758,9 +1774,9 @@ $art=$artClass.GetField('grandPixels',$flags).GetValue($null)
 if($art.Length -ne 21 -or ($art|Sort-Object -Unique).Count -ne 21){throw 'Grand art count'}
 foreach($a in $art){if($a.Split('/').Count -ne 40 -or ($a.Split('/')|Where-Object Length -ne 40) -or $a -cmatch "[^./$keys]"){throw 'Grand pixels'}}
 $fits=$rulesClass.GetMethod('FitsPlot',$flags)
-foreach($id in 0..22){
+foreach($id in 0..23){
  foreach($big in @($true,$false)){
-  $expect=if($big){$id -ge 15 -and $id -le 21}else{$id -ge 1 -and $id -le 8}
+  $expect=if($big){$id -ge 15 -and $id -le 22}else{$id -ge 1 -and $id -le 8}
   if($fits.Invoke($null,@($id,$big)) -ne $expect){throw "Plot $id"}
  }
 }
@@ -1787,20 +1803,130 @@ if($share.Invoke($null,@([single]40,[single]30)) -ne 10 -or $share.Invoke($null,
 'Verified Guardian transfer and minimum HP'
 $prices=$rulesClass.GetMethod('GrandPrice',$flags)
 $categories=$rulesClass.GetMethod('GrandCategory',$flags)
-$tabs=@('Special','Production','Buff','Processing','Special','Processing','Buff')
-$bills=@('Stone8 Ingot2','Wood8 Board2','Stone10 Gold4','Stone6 Ingot3','Stone12 Ingot4','Board6 Stone8','Stone10 Board4')
-foreach($k in 15..21){
+$tabs=@('Special','Production','Buff','Processing','Special','Processing','Buff','Production')
+$bills=@('Stone8 Ingot2','Wood8 Board2','Stone10 Gold4','Stone6 Ingot3','Stone12 Ingot4','Board6 Stone8','Stone10 Board4','Wood5 Stone5 Board5 Gold5 Ingot5')
+foreach($k in 15..22){
  if($categories.Invoke($null,@($k)).ToString() -ne $tabs[$k-15]){throw "Category $k"}
  $bill=$prices.Invoke($null,@($k,[single]1))
  if((($bill | ForEach-Object {$_.type.ToString()+$_.amount}) -join ' ') -ne $bills[$k-15]){throw "Materials $k"}
  if($prices.Invoke($null,@($k,[single]0)).Length -ne 0){throw "Sandbox $k"}
 }
-'Verified seven grand building bills and four native tabs'
+'Verified eight grand building bills and four native tabs'
 $income=$rulesClass.GetMethod('FacilityIncome',$flags)
 $glyph=$rulesClass.GetMethod('IncomeGlyph',$flags)
-foreach($id in 0..21){
- $expected=if($id -in 1,2,16,21){'Happiness'}elseif($id -in 4,7,8,15,17,19){'Faith'}elseif($id -in 3,5,6,18,20){'Coins'}else{'None'}
+foreach($id in 0..22){
+ $expected=if($id -in 1,2,16,21,22){'Happiness'}elseif($id -in 4,7,8,15,17,19){'Faith'}elseif($id -in 3,5,6,18,20){'Coins'}else{'None'}
  $icon=if($expected -eq 'None'){''}else{'<sprite name=Resource'+$expected.Replace('Happiness','Morale')+'>'}
  if($income.Invoke($null,@($id)).ToString() -ne $expected -or $glyph.Invoke($null,@($id)) -ne $icon){throw "Mismatch income $id"}
 }
 'Verified income and glyphs on 15 facilities and excluded six annexes'
+$preview=$assembly.GetType('UltimateChangesCanvas+FacilityWindow').GetMethod('SkillPreview',$flags)
+foreach($path in $rulesClass.GetField('RankPaths',$flags).GetValue($null)){
+ $en=$preview.Invoke($null,@($path,$false))
+ $cs=$preview.Invoke($null,@($path,$true))
+ if(!$en -or !$cs -or $en -eq $cs){throw "Missing skill text $path"}
+ if($path -eq 'Sniper' -and ($en -notmatch '35%' -or $cs -notmatch '35 %')){throw 'Spotter missing'}
+}
+'Verified skill previews in both languages'
+$skillName=$assembly.GetType('UltimateChangesCanvas+FacilityWindow').GetMethod('SkillName',$flags)
+foreach($cs in $true,$false){
+ $names=foreach($path in $rulesClass.GetField('RankPaths',$flags).GetValue($null)){
+   $name=$skillName.Invoke($null,@($path,$cs))
+   if(!$name -or $name.Length -gt 14){throw "Skill heading $name"}
+   $text=$preview.Invoke($null,@($path,$cs))
+   if($text.Length -gt 85){throw "Long skill description $path"}
+   $name
+ }
+ if(($names|Sort-Object -Unique).Count -ne 16){throw 'Duplicate skill headings'}
+}
+'Verified 32 skill headings and base description lengths'
+
+$lodge=$artClass.GetField('lodgePixels',$flags).GetValue($null)
+if(($lodge|Select-Object -Unique).Count -ne 5){throw 'Lodge tiers'}
+foreach($i in 1..5){
+ $rows=$lodge[$i-1].Split('/')
+ if($rows.Length -ne 40 -or ($rows|Where-Object {$_.Length -ne 40})){throw 'Lodge pixels'}
+ if($rulesClass.GetMethod('LodgeStaff',$flags).Invoke($null,@($i)) -ne 3*$i){throw 'Lodge workers'}
+}
+$sample=[Newtonsoft.Json.JsonConvert]::DeserializeObject('{"LodgeUpgrades":4}',$expClass)
+if(!$grandCheck.Invoke($null,@($sample)) -or $sample.LodgeUpgrades -ne 4){throw 'Lodge save'}
+$sample.LodgeUpgrades=5
+if($grandCheck.Invoke($null,@($sample))){throw 'Lodge limit'}
+'Verified lodge tiers, workers, persistence and cap'
+$branches=$rulesClass.GetField('HumanBranches',$flags).GetValue($null)
+$expectedEnds=@('1100,0,-2,-13','1150,0,-4,-22','1250,0,8,-14','1300,1,5,-17','1400,1,7,-19','1500,0,5,-18','1600,0,6,-18','1700,1,-48,-24','1800,0,-46,-24','1900,0,-45,-24')
+$tiles=@{}
+foreach($key in '-2,-12','-3,-22','8,-15','6,-15','7,-17','-47,-24','-46,-25','-45,-25'){$tiles[$key]=1}
+if($branches.Length -ne 10){throw 'Road count'}
+for($j=0;$j -lt 10;$j++){
+ $gl,$big,$x0,$y0,$steps=$branches[$j].Split(',')
+ $x=[int]$x0;$y=[int]$y0
+ if(!$tiles["$x,$y"]){throw "Unconnected branch $gl"}
+ foreach($step in $steps.ToCharArray()){
+  switch([string]$step){N{$y++} E{$x++} S{$y--} W{$x--} default{throw 'Direction'}}
+  if($tiles["$x,$y"]){throw "Overlapping road $gl"}
+  $tiles["$x,$y"]=1
+ }
+ if("$gl,$big,$x,$y" -ne $expectedEnds[$j]){throw "Plot $gl"}
+}
+'Verified ten Human branches, thresholds, sizes and destinations'
+
+
+$blueCost=$rulesClass.GetMethod('BlueCost',$flags)
+$interval=$rulesClass.GetMethod('WorkInterval',$flags)
+$cycleMethod=$rulesClass.GetMethod('Cycle',$flags)
+$studyLabel=$rulesClass.GetMethod('StudyText',$flags)
+foreach($baseCost in 8,10,16,24,32,40,48,56){
+ foreach($earned in -1..4){
+  $expectedCost=if($earned -ge 0 -and $earned -le 2){$baseCost+3*($earned+1)}else{0}
+  if($blueCost.Invoke($null,@($baseCost,$earned)) -ne $expectedCost){throw 'Blue price or cap'}
+ }
+}
+foreach($lvl in 0..10){
+ $period=$interval.Invoke($null,@($lvl))
+ $cycleArgs=[object[]]@(0,$period)
+ for($hit=1;$hit -le 120;$hit++){
+  $want=$lvl -gt 0 -and $hit%(12-$lvl) -eq 0
+  if($cycleMethod.Invoke($null,$cycleArgs) -ne $want){throw "Unexpected hit effect $hit at $lvl"}
+ }
+}
+foreach($cs in $true,$false){
+ $labels=foreach($branch in 0..2){foreach($tier in 0..2){$studyLabel.Invoke($null,@($branch,$tier,$cs))}}
+ if(($labels|Sort-Object -Unique).Count -ne 9 -or ($labels -match '%')){throw 'University titles'}
+}
+'Verified blue promotions and save, 1320 hit steps, nine studies in both languages'
+
+$catalog=Get-Content "$GamePath/Super Fantasy Kingdom_Data/StreamingAssets/aa/catalog.json" -Raw|ConvertFrom-Json
+$lookup=$r.GetMethod('LookupBlue',$flags)
+$blueLabel=$r.GetMethod('BlueLabel',$flags)
+$units=@($catalog.m_InternalIds|Where-Object {$_ -match '/Units/.*3\.prefab$'})
+if($units.Count -lt 56){throw 'Missing ranked unit catalog'}
+$seen=@{}
+foreach($path in $units){
+ $id=[IO.Path]::GetFileNameWithoutExtension($path)
+ $skill=$lookup.Invoke($null,@($id))
+ if(!$skill){throw "Missing skill $id"}
+ foreach($cz in $false,$true){
+  $description=$blueLabel.Invoke($null,@($skill,$cz))
+  if(!$description -or $seen.ContainsKey($description) -or $description -match 'cooldown|prodleva'){throw "Missing or duplicate ability $id $description"}
+  $seen[$description]=$id
+ }
+}
+"Verified $($units.Count) ranked catalog entries and $($seen.Count) distinct blue descriptions"
+$rewrite=$r.GetMethod('RewriteCards',$flags)
+$tested=0
+foreach($a in 0..5){foreach($b in ($a+1)..6){foreach($c in ($b+1)..7){
+ foreach($rel in $true,$false){foreach($gear in $true,$false){
+  $old=[int[]]@($a,$b,$c)
+  $new=$rewrite.Invoke($null,@($old,5,$rel,$gear))
+  if(($new|Sort-Object -Unique).Count -ne 3 -or ($new|Where-Object {$_ -in $old -or ($_ -eq 6 -and !$rel) -or ($_ -eq 7 -and !$gear)}|Measure-Object).Count){throw "Bad redraw $old $new"}
+  $tested++
+ }}
+}}}
+"Verified $tested scribe combinations"
+$sampleWing=[Newtonsoft.Json.JsonConvert]::DeserializeObject('{"Run":"demo","HoneyDay":7,"InkDay":6,"InkOld":[2,4,7],"Veterans":{"11":{"Rune":4,"RuneItem":"Sword","RuneSlot":2,"Blue":3}},"Districts":{"Farm@0,0":23,"Well@0,1":24,"Castle@0,2":25,"Wood@0,3":26}}',$assembly.GetType("Expedition"),$settings)
+$sampleWing=[Newtonsoft.Json.JsonConvert]::DeserializeObject([Newtonsoft.Json.JsonConvert]::SerializeObject($sampleWing,$settings),$assembly.GetType("Expedition"),$settings)
+$r.GetMethod('ValidateRun',$flags).Invoke($null,@($sampleWing,'demo'))
+if($sampleWing.HoneyDay -ne 7 -or $sampleWing.InkOld[2] -ne 7 -or $sampleWing.Veterans[11].RuneItem -ne 'Sword' -or $sampleWing.Veterans[11].Rune -ne 4){throw 'Wing save'}
+foreach($id in 23..26){if(!$sampleWing.Districts.ContainsValue($id) -or !$r.GetMethod('IsWing',$flags).Invoke($null,@($id))){throw "Wing $id"}}
+'Verified four wing saves, enchanted gear and honey/ink history'

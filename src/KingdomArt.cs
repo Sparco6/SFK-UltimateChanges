@@ -83,12 +83,12 @@ public partial class UltimateChangesCanvas
         var image=Obj("Crest",parent,12,16,44,44).AddComponent<Image>();
         image.sprite=Ornament(key);image.raycastTarget=false;
     }
-    readonly Sprite[] wingIcons=new Sprite[105];
-    readonly SpriteRenderer[] wings=new SpriteRenderer[15];
-    readonly BuildingCity[] hosts=new BuildingCity[15];
+    readonly Sprite[] wingIcons=new Sprite[189];
+    readonly SpriteRenderer[] wings=new SpriteRenderer[27];
+    readonly BuildingCity[] hosts=new BuildingCity[27];
     Sprite Wing(int id,int phase=0){
         if(id<=8)return House(id,16);
-        int key=id+15*phase;
+        int key=id+27*phase;
         if(wingIcons[key]!=null)return wingIcons[key];
         string[] patterns={
             "....ww......./....wc..dd.../....ww.ddd.../.....wdcd..../..dddoddd..../.drrdwdwrd.../drrddwcwwrd../ddddwwdddddd./.dbwwcbdbbd../.dbccddbddd../.dbbcdwbdbd../.dddddddddd..",
@@ -96,15 +96,19 @@ public partial class UltimateChangesCanvas
             "....ddd....../....dcd....../..dddbddd..../.drrrrrrrd.../drrrrrrrrrd../ddddddddddddd/.dbbbbbbbddbd/.dcdododdcdcd/.dbdododdbdbd/.dcdydydccddd/.dbbbbbbbbd../.dddddddddd..",
             "......dd...../.....dyd...../.....dyd...../..dddyd.ddd../.doooooddbbd./dyyyyyyydcbd./dooooooodbbd./dddddddddddd./.dbbdbbddcbd./.dccdccddbbd./.ddddddddddd.",
             "..dddddddd.../..dccccbbd.../..ddddddbd.../.....dcdcd.../....dddbbd.../...dgggdcd.../..dggggdbddd./.ddddddddggd./.dbccccbdggd./.ddddddddddd.",
-            "...dddd....../...dgcd....../...dbgd....../..ddggdd...../..dgggbdd..../.dgccggbd..../dggddddggd.../dbdfoofdbddd./dgdoyyodgggd./dbdddddbbbgd./dddddddddddd."
+            "...dddd....../...dgcd....../...dbgd....../..ddggdd...../..dgggbdd..../.dgccggbd..../dggddddggd.../dbdfoofdbddd./dgdoyyodgggd./dbdddddbbbgd./dddddddddddd.",
+            "....ddd....../...dyyyd...../..doyyyod..../.ddddddddd.../.dyyyyyyod.../ddddddddddd../doyydddyyod../doyydddyyod../ddddddddddd../..db...db....",
+            ".....dddd..../....dwiipd.../...diiipppd../....dippd..../.....dpd...../.ddddddddddd./.dcoyyyooobd./.ddddddddddd./..dbd...dbd../..ddd...ddd..",
+            ".........dd../........dwd../......ddwd.../..ddddcwd..../.dwwwwddwwwd./.dwbbwdwbbwd./.dwwwddwwwdd./ddddddddddddd/dbccccccccbd./.dbd....dbd..",
+            ".....w......./..i..p..i..../....pip....../...piwip...../....pip....../.dd..p..dd.../.dgdddddgd.../.dgiippigd.../..dgpppgd..../.ddddddddd..."
         };
         var tex=new Texture2D(14,20,TextureFormat.RGBA32,false);
         tex.filterMode=FilterMode.Point;tex.wrapMode=TextureWrapMode.Clamp;
         tex.SetPixels32(new Color32[280]);
-        int[] colors={0x261822,0x714336,0xcb9261,0xffe6a1,0xb64932,0xfb902a,0xffdc58,0xd03116,0x75768b};
-        var lines=patterns[id-9].Split('/');
+        int[] colors={0x261822,0x714336,0xcb9261,0xffe6a1,0xb64932,0xfb902a,0xffdc58,0xd03116,0x75768b,0x52e6f4,0x9953ce};
+        var lines=patterns[id>=23?id-17:id-9].Split('/');
         for(int j=0;j<lines.Length;j++)for(int x=0;x<lines[j].Length;x++){
-            int slot="dbcwroyfg".IndexOf(lines[j][x]);if(slot<0)continue;
+            int slot="dbcwroyfgip".IndexOf(lines[j][x]);if(slot<0)continue;
             int rgb=colors[slot];
             tex.SetPixel(x,lines.Length-j-1,new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255));
         }
@@ -150,7 +154,7 @@ public partial class UltimateChangesCanvas
         wing.sortingLayerID=host.sortingLayerID;wing.sortingOrder=Mathf.Min(32767,host.sortingOrder+1);
         wing.gameObject.layer=host.gameObject.layer;wing.color=host.color;
     }
-    readonly SpriteRenderer[] crests=new SpriteRenderer[22];
+    readonly SpriteRenderer[] crests=new SpriteRenderer[23];
     float nextCrestCheck;
     bool crestError;
     float retryCrests;
@@ -165,7 +169,7 @@ public partial class UltimateChangesCanvas
                 foreach(var b in CityManager.Instance.GetBuildings()){
                     if(b==null||b.ShouldRemove())continue;
                     int id=CampaignRules.District(b);
-                    if(id>=15&&id<=21){
+                    if(id>=15&&id<=22){
                         var body=b.GetSpriteRenderer();
                         if(body!=null&&body.enabled&&CampaignRules.GrandReady(id)){
                             used|=1<<id;
@@ -194,7 +198,7 @@ public partial class UltimateChangesCanvas
                     flag.enabled=true;
                 }
             }
-            for(int i=15;i<=21;i++)if(crests[i]!=null&&(used&(1<<i))==0)crests[i].enabled=false;
+            for(int i=15;i<=22;i++)if(crests[i]!=null&&(used&(1<<i))==0)crests[i].enabled=false;
             for(int i=1;i<wings.Length;i++){
                 bool on=(used&(1<<i))!=0;
                 if(wings[i]!=null&&(!on||hosts[i]==null||CampaignRules.District(hosts[i])!=i))wings[i].enabled=false;
@@ -277,7 +281,9 @@ public partial class UltimateChangesCanvas
         ".....#####./....#www#../...#wwg#.../..#wwg#..../.#wwgg####./#ggggggg#../####ggg#.../...#gg#..../..#gg#...../.#gg#....../#g##.......",
         "...#####.../..#rrrrr#../.#rwwwwwr#./#rwwrrrwwr#/#rwrwwwrwr#/#rwrwrwrwr#/#rwrwwwrwr#/#rwwrrrwwr#/.#rwwwwwr#./..#rrrrr#../...#####...",
         "......####./.....#www#./....#wws#../...#wws#.../.##wws#..../#ggss#####./#ggggggggg#/.#gggggggg#/..###gggg#./....#####../...........",
-        "....###..../.##.#g#.##./.#g#gwg#g#./..#ggggg#../##gg###gg##/#gwg#.#ggg#/##gg###gg##/..#ggggg#../.#g#ggg#g#./.##.#g#.##./....###...."
+        "....###..../.##.#g#.##./.#g#gwg#g#./..#ggggg#../##gg###gg##/#gwg#.#ggg#/##gg###gg##/..#ggggg#../.#g#ggg#g#./.##.#g#.##./....###....",
+        "....###..../...#gwg#.../..#ggggg#../.#gg###gg#./#gg#ccc#gg#/#g#cwwwc#g#/#gg#cbc#gg#/.#gg#b#gg#./..#ggggg#../...#ggg#.../....###....",
+        ".........../..#######../.#ggggggg#./#grrrrrrrg#/#grrrrrrrg#/####ggg####/#grr#w#rrg#/#grr###rrg#/#grrrrrrrg#/.#########./..........."
     };
     static readonly string[] trainingArt={
         "....###..../..##gwg##../##gggwggg##/#gbbcbbbgg#/#gbbcbbbg#./#gbbcbbbg#./.#gbcbbg#../.#gbcbgg#../..#gcgg#.../...#gg#..../....##.....",
@@ -385,6 +391,8 @@ public partial class UltimateChangesCanvas
         try{
             var ui=UIManager.Instance;
             int mask=Session.InGame&&RaceManager.Instance!=null?VisibleCounters(ui):-1;
+            bool bossVisible=bossAnchor!=null&&bossAnchor.gameObject.activeInHierarchy&&trackedBoss!=null;
+            if(bossVisible)mask|=1<<20;
             if(alt==inspectStock&&mask==stockVisibility&&Time.unscaledTime<stockAt&&!(dim.activeSelf&&stockBar!=null&&stockBar.activeSelf))return;
             stockVisibility=mask;
             if(alt!=inspectStock)LeaveStock();
@@ -448,7 +456,15 @@ public partial class UltimateChangesCanvas
                 ((RectTransform)cell.transform).anchoredPosition=new Vector2(7+90*(position%columns),-10-48*(position/columns));
                 position++;
             }
-            float top=anchor.rect.height*.5f+pitch*.78f;
+            float top=anchor.rect.height*.5f+pitch*.41f;
+            if(bossVisible){
+                bossAnchor.GetWorldCorners(stockCorners);
+                top=Mathf.Max(top,anchor.rect.yMax-anchor.InverseTransformPoint(stockCorners[0]).y+pitch*.2f);
+                if(badges!=null&&badges.activeInHierarchy){
+                    ((RectTransform)badges.transform).GetWorldCorners(stockCorners);
+                    top=Mathf.Max(top,anchor.rect.yMax-anchor.InverseTransformPoint(stockCorners[0]).y+pitch*.2f);
+                }
+            }
             // Keep the extension below expanded native counters within the same columns.
             for(int pass=0;pass<extras.Length;pass++){
             float priorTop=top;
@@ -487,7 +503,7 @@ public partial class UltimateChangesCanvas {
     int badgeRevision=-1;
     bool badgeLanguage;
     internal void BindBoss(RectTransform anchor,Boss boss){
-        bossAnchor=anchor;trackedBoss=boss;badgeRevision=-1;
+        bossAnchor=anchor;trackedBoss=boss;badgeRevision=-1;stockAt=0;
         RefreshBadges();
     }
     void RefreshBadges(){
