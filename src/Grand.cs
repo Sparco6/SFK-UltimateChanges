@@ -28,13 +28,18 @@ public partial class UltimateChangesCanvas {
         "......................................../...................kkkkkkk............../...................kwRRrrk............../...................kwrrrkk............../...................kbkkkk.............../..................kkkk................../.................kUkkak................./................kUuuuaak................/...............kUaaaaaaak.............../.....kkkk......kUuuuuaaak......kkkk...../....kUuuak....kUuuuuuuaaak....kUuuak..../....kUuuak...kUaaaaaaaaaaak...kUuuak..../...kUaaaaak.kUuuuuuuuuaaaaak.kUaaaaak.../..kUuuuuaaakkUuuuuuuuuaaaaakkUuuuuaaak../..kUuuuuaaakkyyyyyyyyyyyyyykkUuuuuaaak../..kkkkkkkkkkUakmmmmmmmmsskaakkkkkkkkkk../...kwkkkkwkUuukmkkkkkkkkskaaakwkkkkwk.../...kwkyykwkuuukmkppkkppkskaaakwkyykwk.../...kwkyykwkaaakmkpplplpkskaaakwkyykwk.../...kwddddwkuuuklkppklppkskaaakwddddwk.../..kkkkyykkkuuukmkppklppkskaaakkkyykkkk../.kUaakkkkaaaaakmkllkkllkskaaaaakkkkaaak./.kkkkkkkkkkkkkkmkkkkkkkkskkkkkkkkkkkkkk./...kbppppbppppkmmmmmmmmsskppppbppppbk.../...kbppppbppppkmmmmmmmmsskppppbppppbk.../...kbkkkkbkkkkkllmmmllmsskkkkkbkkkkbk.../...kbkyykbkyykkmmkkkkkksskkyykbkyykbk.../...kbkyykbkyykkmkllllllkskkyykbkyykbk.../...kbddddbddddkklsssssslkkddddbddddbk.../...kbkyykbkyykkklskkkksskkkyykbkyykbk.../...kbkkkkbkkkkkkskwwbbkskkkkkkbkkkkbk.../...kbppppbppppkkskwbbbkskkppppbppppbk.../...kbppppbppppkkskwbbbkskkppppbppppbk.../...kbppppbppppkkskwkkbkskkppppbppppbk.../...kbppppbppppkkskwbbbkskkppppbppppbk.../...kppppppppppkkskwbbbkskkppppppppppk.../...kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.../......................................../......................................../........................................",
         "......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../.......kkkkkkk..kk....kk..kkkkkkk......./...y...kwRRrrk..kyk..kyk..kwRRrrk...y.../..oyo..kwrrrkk..kykkkkyk..kwrrrkk..oyo../..kyk..kbkkkk...kyyyyyyk..kbkkkk...kyk../...k...kk.......khhhhhhk..kk........k.../...b..kkkkkkkkkkkkkkkkkkkkkkkkkkkk..b.../.kkkkkwwwwwwwwwwwwwwwwwwwwwwwwwwwwkkkkk./.kmsskwkkkkwkkkkwkkkkwkkkkwkkkkwkkkmssk./.kllskwkddkwkddkwkddkwkddkwkddkwkdkllsk./.kmsskwkddkwkddkwkddkwkddkwkddkwkdkmssk./.kmsskwkddkwkddkwkddkwkddkwkddkwkdkmssk./.kmsskwkkkkkkddkwkddkwkddkkkkkkkkdkmssk./.kmsskwkryyrkkkkwkkkkwkkkkkryyrkkkkmssk./.kmsskhkryyrkhhhhhhhhhhhhhkryyrkhhkmssk./.kllskhkryyrkhhhhhhhhhhhhhkryyrkhhkllsk./.kmsskkkryyrkkkkkkkkkkkkkkkryyrkkkkmssk./.kmsskmkryyrkmmmmmmmmmmmmmkryyrkmmkmssk./.kmssklkryyrkkmmmkkkkkkmmmkryyrkllkmssk./.kmsskdkrrrrkkmmkllllllkmmkrrrrkddkmssk./.kmsskdkkkkkkkmklsssssslkmkkkkkkddkmssk./.kllskddkmkddkmklskkkksskmkddkmkddkllsk./.kmsskddkmkddkmkskwwbbkskmkddkmkddkmssk./.kmsskddkmkddkmkskwbbbkskmkddkmkddkmssk./.kkkkkddkmkddkmkskwbbbkskmkddkmkddkkkkk./.....kkkkmkkkkmkskwkkbkskmkkkkmkkkk...../......kmmmmmmmmkskwbbbkskmmmmmmmmk....../.......kmmmmmmmkskwbbbkskmmmmmmmk......./........kkkkkkkkkkkkkkkkkkkkkkkk......../......................................../......................................../........................................",
     };
+    static readonly string[] lodgePixels={"......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../.......................kkkkkk.........../.......................kmmmmk.........../.......................kkkkkk.........../........................kssk............/.............korooooroooorkk............/............kRrRRRRrRRRRrRRk............/...........krrrrrrrrrrrrrrrrk.........../..........koroooorooooroooorok........../.........kRrRRRRrRRRRrRRRRrRRRk........./........krrrrrrrrrrrrrrrrrrrrrrk......../.......korooooroooorooooroooorook......./.......kkkkkkkkkkkkkkkkkkkkkkkkkk......./.........kbbhhhhhbhhhhhbhhhhhbk........./.........kbbkkkkhbkkkkhbkkkkhbk........./.........kbbkpykhbkpykhbkpykhbk........./.........kbbkpykhbkpykhbkpykhbk........./.........kbbkydwwwwwwwwwwdykhbk........./.........kbbkkddddddddddddkkhbk........./.........kddddddkbbdbbbkddddddk........./.........kddddddkbbdbbbkddddddk........./.........kbhhhhhkbbdbbbkhhhhhbk........./.........kbhhhhhkbbdbbbkhhhhhbk........./.........kbhhhhhkbbdbybkhhhhhbk........./.........kbhhhhhkbbdbbbkhhhhhbk........./.........ksssssskbbdbbbkssssssk........./.........ksssssskbbdbbbkssssssk........./.........kkkkkkmmmmmmmmmmkkkkkk........./......................................../........................................",
+"......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../......................................../.......................kkkkkk.........../.......................kmmmmk.........../.......................kkkkkk.........../........................kssk............/.............korooooroooorkk............/............kRrRRRRrRRRRrRRk............/...........krrrrrrrrrrrrrrrrk.........../.......kUakoroooorooooroooorok........../......kuakRrRRRRrRRRRrRRRRrRRRk........./.....kaakrrrrrrrrrrrrrrrrrrrrrrk......../....kUakorooooroooorooooroooorook......./...kuaukkkkkkkkkkkkkkkkkkkkkkkkkk......./..kaaaaaakbbhhhhhbhhhhhbhhhhhbk........./.kUaUUUUakbbkkkkhbkkkkhbkkkkhbk........./.kkkkkkkkkbbkpykhbkpykhbkpykhbk........./...kbbhhhkbbkpykhbkpykhbkpykhbk........./...kbbkkkkbbkydwwwwwwwwwwdykhbk........./...kbbkpykbbkkddddddddddddkkhbk........./...kbbkpykddddddkbbdbbbkddddddk........./...kbbkyykddddddkbbdbbbkddddddk........./...kbbkkkkbhhhhhkbbdbbbkhhhhhbk........./...kdddddkbhhhhhkbbdbbbkhhhhhbk........./...kdddddkbhhhhhkbbdbybkhhhhhbk........./...kssssskbhhhhhkbbdbbbkhhhhhbk........./...kkkkkkksssssskbbdbbbkssssssk........./.........ksssssskbbdbbbkssssssk........./.........kkkkkkmmmmmmmmmmkkkkkk........./......................................../........................................",
+"......................................../......................................../......................................../.......................kkkkkk.........../.......................kmmmmk.........../.......................kkkkkk.........../........................kssk............/.............korooooroooorkk............/............kRrRRRRrRRRRrRRk............/...........krrrrrrrrrrrrrrrrk.........../..........koroooorooooroooorok........../.........kRrRRRRrRRRRrRRRRrRRRk........./........krrrrrrrrrrrrrrrrrrrrrrk......../.......korooooroooorooooroooorook......./.......kkkkkkkkkkkkkkkkkkkkkkkkkk......./.........kbbhhhhhbhhhhhbhhhhhbk........./.........kbbkkkkhbkkkkhbkkkkhbk........./.........kbbkpykhbkpykhbkpykhbk........./.......kUkbbkpykhbkpykhbkpykhbk........./......kuakbbkyykhbkyykhbkyykhbk........./.....kaaakbbkkkkhbkkkkhbkkkkhbk........./....kUaUUkddddddddddddddddddddk........./...kuauuukddddddddddddddddddddk........./..kaaaaaakbbhhhhhbhhhhhbhhhhhbk........./.kUaUUUUakbbkkkkhbkkkkhbkkkkhbk........./.kkkkkkkkkbbkpykhbkpykhbkpykhbk........./...kbbhhhkbbkpykhbkpykhbkpykhbk........./...kbbkkkkbbkydwwwwwwwwwwdykhbk........./...kbbkpykbbkkddddddddddddkkhbk........./...kbbkpykddddddkbbdbbbkddddddk........./...kbbkyykddddddkbbdbbbkddddddk........./...kbbkkkkbhhhhhkbbdbbbkhhhhhbk........./...kdddddkbhhhhhkbbdbbbkhhhhhbk........./...kdddddkbhhhhhkbbdbybkhhhhhbk........./...kssssskbhhhhhkbbdbbbkhhhhhbk........./...kkkkkkksssssskbbdbbbkssssssk........./.........ksssssskbbdbbbkssssssk........./.........kkkkkkmmmmmmmmmmkkkkkk........./......................................../........................................",
+"......................................../......................................../......................................../.......................kkkkkk.........../.......................kmmmmk.........../.......................kkkkkk.........../........................kssk............/.............korooooroooorkk............/............kRrRRRRrRRRRrRRk............/...........krrrrrrrrrrrrrrrrk.........../..........koroooorooooroooorok........../.........kRrRRRRrRRRRrRRRRrRRRk........./........krrrrrrrrrrrrrrrrrrrrrrk......../.......korooooroooorooooroooorook......./.......kkkkkkkkkkkkkkkkkkkkkkkkkk......./.........kbbhhhhhbhhhhhbhhhhhbk........./.........kbbkkkkhbkkkkhbkkkkhbkUk......./.........kbbkpykhbkpykhbkpykhbkuuk....../.......kUkbbkpykhbkpykhbkpykhbkaaak...../......kuakbbkyykhbkyykhbkyykhbkaUUUk..../.....kaaakbbkkkkhbkkkkhbkkkkhbkuuuuak.../....kUaUUkddddddddddddddddddddkaaaaaak../...kuauuukddddddddddddddddddddkUUaUUUUk./..kaaaaaakbbhhhhhbhhhhhbhhhhhbkkkkkkkkk./.kUaUUUUakbbkkkkhbkkkkhbkkkkhbkbhhhbk.../.kkkkkkkkkbbkpykhbkpykhbkpykhbkbkkkkk.../...kbbhhhkbbkpykhbkpykhbkpykhbkbkpykk.../...kbbkkkkbbkydwwwwwwwwwwdykhbkbkpykk.../...kbbkpykbbkkddddddddddddkkhbkbkyykk.../...kbbkpykddddddkbbdbbbkddddddkbkkkkk.../...kbbkyykddddddkbbdbbbkddddddkdddddk.../...kbbkkkkbhhhhhkbbdbbbkhhhhhbkdddddk.../...kdddddkbhhhhhkbbdbbbkhhhhhbkhhhhbk.../...kdddddkbhhhhhkbbdbybkhhhhhbksssssk.../...kssssskbhhhhhkbbdbbbkhhhhhbksssssk.../...kkkkkkksssssskbbdbbbksssssskkkkkkk.../.........ksssssskbbdbbbkssssssk........./.........kkkkkkmmmmmmmmmmkkkkkk........./......................................../........................................",
+"......................................../......................................../...................yy.................../...................yy..kkkkkk.........../..................rrrr.kmmmmk.........../.................RRRRRRkkkkkk.........../................rrrrrrrrkssk............/.............koRRRRRRRRRRrkk............/............kRrrrrrrrrrrrrRk............/...........krRRRRRRRRRRRRRRrk.........../..........korrrrrrrrrrrrrrrrok........../.........kRrRRkppppbbppppkrRRRk........./........krrrrrkppssssssppkrrrrrk......../.......korooookppssssssppkooorook......./.......kkkkkkkkppppbbppppkkkkkkkk......./.........kbbhhkppppbbppppkhhhbk........./.........kbbkkkppppbbppppkkkhbkUk......./.........kbbkpkppppppppppkykhbkuuk....../.......kUkbbkpkkkkkkkkkkkkykhbkaaak...../......kuakbbkyykhbkyykhbkyykhbkaUUUk..../.....kaaakbbkkkkhbkkkkhbkkkkhbkuuuuak.../....kUaUUkddddddddddddddddddddkaaaaaak../...kuauuukddddddddddddddddddddkUUaUUUUk./..kaaaaaakbbhhhhhbhhhhhbhhhhhbkkkkkkkkk./.kUaUUUUakbbkkkkhbkkkkhbkkkkhbkbhhhbk.../.kkkkkkkkkbbkpykhbkpykhbkpykhbkbkkkkk.../...kbbhhhkbbkpykhbkpykhbkpykhbkbkpykk.../...kbbkkkkbbkydwwwwwwwwwwdykhbkbkpykk.../...kbbkpykbbkkddddddddddddkkhbkbkyykk.../...kbbkpykddddddkbbdbbbkddddddkbkkkkk.../...kbbkyykddddddkbbdbbbkddddddkdddddk.../...kbbkkkkbhhhhhkbbdbbbkhhhhhbkdddddk.../...kdddddkbhhhhhkbbdbbbkhhhhhbkhhhhbk.../...kdddddkbhhhhhkbbdbybkhhhhhbksssssk.../...kssssskbhhhhhkbbdbbbkhhhhhbksssssk.../...kkkkkkksssssskbbdbbbksssssskkkkkkk.../.........ksssssskbbdbbbkssssssk........./.........kkkkkkmmmmmmmmmmkkkkkk........./......................................../........................................"};
     readonly Dictionary<int,Sprite> grandFrames=new Dictionary<int,Sprite>();
     Sprite Monument(int k,int level,int frame,float ppu){
-        int index=(level-1)*7+k-15,key=index*8+frame;
+        int index=k==22?20+level:(level-1)*7+k-15,key=index*8+frame;
         Sprite sprite;if(grandFrames.TryGetValue(key,out sprite))return sprite;
         var t=new Texture2D(40,40,TextureFormat.RGBA32,false);
         t.filterMode=FilterMode.Point;t.wrapMode=TextureWrapMode.Clamp;
-        var pixels=new Color32[1600];string[] rows=grandPixels[index].Split('/');
+        var pixels=new Color32[1600];string[] rows=(k==22?lodgePixels[level-1]:grandPixels[index]).Split('/');
         for(int y=0;y<40;y++)for(int x=0;x<40;x++){
             char ch=rows[y][x];
             if(k==21&&y>=22&&y<=25&&(x==8||x==31))ch=y==25?'w':y==24?'y':y==23?'o':frame%2==0?'R':ch;
@@ -47,23 +52,45 @@ public partial class UltimateChangesCanvas {
             int c=houseColors[p];pixels[(39-y)*40+x]=new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
         }
         t.SetPixels32(pixels);t.Apply(false,true);
-        sprite=Sprite.Create(t,new Rect(0,0,40,40),new Vector2(.5f,3f/40),ppu,0,SpriteMeshType.FullRect);
+        sprite=Sprite.Create(t,new Rect(0,0,40,40),new Vector2(.5f,5f/40),ppu,0,SpriteMeshType.FullRect);
         sprite.name="Monument "+k+" tier "+level;
         return grandFrames[key]=sprite;
     }
 }
 internal sealed partial class Expedition {
+ public int LodgeUpgrades,ScholarDay=-1;
  public int[] GrandLevels=new int[7],Studies=new int[3];
  public int ArenaResult;
  public int PortalDay,PortalTier,Laurels,BlessDay,ArenaDay,RestUntil,RestId=-1,Spells,CastDay,Balance,Debt,BankDay,MarketDay,Deals;
  public bool PortalStarted;
 }
 internal static partial class CampaignRules {
- internal static bool FitsPlot(int k,bool big){return big?k>=15&&k<=21:k>=1&&k<=8;}
- internal static int LevelOf(int k){return Run.GrandLevels[k-15]+1;}
+ internal static bool FitsPlot(int k,bool big){return big?k>=15&&k<=22:k>=1&&k<=8;}
+ internal static int LevelOf(int k){return k==22?1+Run.LodgeUpgrades:Run.GrandLevels[k-15]+1;}
+ static void ScholarMorning(){
+    if(Run.ScholarDay==CampaignDay||ResourceManager.Instance==null||UnitManager.Instance==null)return;
+    int trade=Study(0),army=Study(1);
+    if(trade+army==0)return;
+    Run.ScholarDay=CampaignDay;Run.Dirty=true;
+    foreach(var t in new[]{ResourceType.Board,ResourceType.Stone,ResourceType.Ingot}){
+        if(trade--<=0)break;
+        if(Room(t))ResourceManager.Instance.AddResource(t,1);else Credit(1);
+    }
+    if(army>0)TrainArmy(1);
+    if(army>=2)foreach(var u in UnitManager.Instance.GetAllUnits()){
+        if(!ActiveFighter(u))continue;
+        var h=u.GetHealth();if(h==null||!h.IsAlive())continue;
+        if(h.GetMaxHealth()>0)h.SetHitPoints(Math.Min(h.GetMaxHealth(),h.GetHitpoints()+4));
+        if(army>=3&&h.GetMaxShield()>0)h.SetShieldPercentage(1);
+    }
+ }
+ internal static string StudyText(int branch,int tier,bool cs){
+    return (cs?new[]{"Ráno prkno","Ráno i kámen","Ráno i cihla","Ráno 1 XP všem","Ráno léčí 4 HP","Ráno doplní štíty","6. zásah zapálí","5. zásah dá šok","4. zásah zmrazí"}:
+        new[]{"Board at dawn","Add a stone","Add an ingot","1 XP at dawn","Heal 4 at dawn","Refill shields","Burn every 6 hits","Shock every 5 hits","Freeze every 4 hits"})[3*branch+tier];
+ }
  static int Study(int i){return Run==null?0:Run.Studies[i];}
  static bool ValidGrand(Expedition s){
-    return s.GrandLevels!=null&&s.GrandLevels.Length==7&&Array.TrueForAll(s.GrandLevels,x=>x>=0&&x<=2)
+    return s.LodgeUpgrades>=0&&s.LodgeUpgrades<=4&&s.GrandLevels!=null&&s.GrandLevels.Length==7&&Array.TrueForAll(s.GrandLevels,x=>x>=0&&x<=2)
       &&s.Studies!=null&&s.Studies.Length==3&&Array.TrueForAll(s.Studies,x=>x>=0&&x<=3)
       &&s.Spells>=0&&s.Spells<=3&&s.Balance>=0&&s.Balance<=9999&&(s.Debt==0||s.Debt==24)
       &&s.PortalTier>=0&&s.PortalTier<=3&&s.PortalDay>=0&&s.Laurels>=0&&s.ArenaDay>=0&&s.RestUntil>=0&&s.Deals>=0&&s.Deals<=9;
@@ -72,7 +99,8 @@ internal static partial class CampaignRules {
     if(Run==null||DaytimeManager.Instance.IsNight())return false;
     int d=CampaignDay,l=LevelOf(k);
     switch(k){
-     case 15:return Run.Spells<l||Run.CastDay!=d&&Run.Spells>0&&CombatManager.Instance!=null&&CombatManager.Instance.GetAllMonsters().Count>0;
+     case 22:return l<5&&lodgeHost!=null&&Affordable(PlotPrice(lodgeHost,22));
+       case 15:return Run.Spells<l||Run.CastDay!=d&&Run.Spells>0&&CombatManager.Instance!=null&&CombatManager.Instance.GetAllMonsters().Count>0;
      case 16:return Run.MarketDay!=d||Run.Deals<3*l;
      case 17:return Run.BlessDay!=d||Array.Exists(UnitManager.Instance.GetAllUnits(),u=>u!=null&&!u.IsAway()&&(u.IsDead()?!u.IsHero()&&!Current.HasMode("Hardcore"):u.GetHealth().GetHitpoints()<u.GetHealth().GetMaxHealth()));
      case 18:return Run.Balance>0||Run.Debt==0||ResourceManager.Instance.GetCoins()>=24;
@@ -82,9 +110,63 @@ internal static partial class CampaignRules {
     }
  }
  static int Interest(int amount,int level){return Math.Min(9999,amount+amount*level/10);}
+ static BuildingCity lodgeHost;
+ static int lodgeIssued;
+ internal static int LodgeStaff(int level){return 3*level;}
+ internal static string LodgeCost(ResourceAmount[] bill,bool cs){
+    if(bill.Length==0)return cs?"Zdarma":"Free";
+    return (cs?"Po ":"")+bill[0].amount+(cs?"× dřevo, kámen, prkna, ruda, cihly":" each: wood, stone, boards, ore, ingots");
+ }
+ static void DismissLodge(BuildingCity b){
+    lodgeHost=null;lodgeIssued=0;
+    var jobs=JobManager.Instance;if(jobs==null)return;
+    foreach(var w in jobs.GetWorker().ToArray()){
+        if(w==null||w.GetHome()!=b)continue;
+        if(w.GetJob()!=null)w.AbortWork();
+        jobs.UnregisterWorker(w);
+        UnityEngine.Object.Destroy(w.gameObject);
+    }
+ }
+ static void StaffLodge(){
+    if(CityManager.Instance==null||JobManager.Instance==null||RaceManager.Instance==null)return;
+    int target=LodgeStaff(LevelOf(22));
+    if(lodgeHost!=null&&lodgeIssued>=target)return;
+    foreach(var b in CityManager.Instance.GetBuildings()){
+        if(b==null||b.ShouldRemove()||District(b)!=22)continue;
+        var workers=JobManager.Instance.GetWorker();
+        if(lodgeHost!=b){
+            lodgeHost=b;lodgeIssued=0;
+            foreach(var w in workers)if(w!=null&&w.GetHome()==b)lodgeIssued++;
+        }
+        int room=128-workers.Count;
+        while(lodgeIssued<target&&room-->0){
+            if(RaceManager.Instance.SpawnWorker(b.GetPosition(),b,null,false)==null)break;
+            lodgeIssued++;
+        }
+        break;
+    }
+ }
+ internal static void UpgradeLodge(BuildingCity b,ResourceAmount[] bill){
+    if(LevelOf(22)>=5||!SamePrice(bill,PlotPrice(b,22))||!Affordable(bill))
+        throw new Exception(UCText.Pick("Reopen building","Znovu otevři budovu"));
+    var manager=ResourceManager.Instance;int paid=0;
+    try{
+        foreach(var c in bill){
+            var t=c.type;int n=c.amount;
+            if(!PayMaterials(n,()=>manager.GetResourceAvailableAmount(t,false),()=>ConsumeIngredients(manager,t,n),count=>manager.AddResource(t,count)))
+                throw new Exception(UCText.Pick("Materials unavailable","Suroviny nejsou dostupné"));
+            paid++;
+        }
+        Run.LodgeUpgrades++;
+    }catch{
+        while(paid>0){var c=bill[--paid];manager.AddResource(c.type,c.amount);}
+        throw;
+    }
+ }
  static void GrandTick(){
     if(!CustomRun||Run==null||DaytimeManager.Instance.IsLoading()||UnitManager.Instance==null)return;
     var s=Run;int d=CampaignDay;
+    if(s.Districts.ContainsValue(22))StaffLodge();
     if(s.BankDay<d&&s.Balance>0&&Built(18)){s.BankDay=d;s.Balance=Interest(s.Balance,LevelOf(18));s.Dirty=true;}
     if(s.PortalDay>0&&d>s.PortalDay){
         if(s.PortalStarted){s.Catalysts+=2*s.PortalTier;s.Laurels++;}
@@ -109,7 +191,13 @@ internal static partial class CampaignRules {
         used=true;Spend(cost);s.Dirty=true;act();
     };
  }
- internal static void Credit(int n){var r=ResourceManager.Instance;r.SetCoins(r.GetCoins()+n);}
+ internal static void SetBalance(ResourceManager r,int amount){
+     r.SetCoins(amount);
+     // SetCoins only stores the value. Notify native counters separately after committing.
+     try{r.ResourceAmountChanged(ResourceType.Coins);}
+     catch(System.Exception e){UnityEngine.Debug.LogException(e);}
+ }
+ internal static void Credit(int n){var r=ResourceManager.Instance;SetBalance(r,r.GetCoins()+n);}
  internal static int Quote(int day,int i){return 2+i+new System.Random(day*31+i*131).Next(4);}
  internal static bool Room(ResourceType t){
     var b=CityManager.Instance.GetBuilding(RaceManager.Instance.GetBuildingTypeToTakeFrom(t));
@@ -197,8 +285,16 @@ public partial class UltimateChangesCanvas {
     }
     void GrandMenu(bool first){
         var s=CampaignRules.Run;int l=CampaignRules.LevelOf(kind),d=CampaignRules.CampaignDay;
-        title+=" "+new[]{"","I","II","III"}[l];
+        title+=" "+new[]{"","I","II","III","IV","V"}[l];
         bool ready=CampaignRules.GrandReady(kind);
+        if(kind==22){
+            Add(T("Workers","Dělníci"),CampaignRules.LodgeStaff(l)+" / 15",null);
+            if(l<5){
+                var bill=CampaignRules.PlotPrice(building,kind);
+                Offer(T("Upgrade +3","Vylepšit +3"),bill.Length==0?T("Free","Zdarma"):"",0,CampaignRules.Affordable(bill),delegate{CampaignRules.UpgradeLodge(building,bill);});
+                ((FacilityAction)rows[rows.Count-1]).costs=bill;
+            }
+        }
         if(kind==15){
             string[] names=cs?new[]{"Ohnivý déšť","Ledová vlna","Bouře"}:new[]{"Fire rain","Ice wave","Storm"};
             for(int j=0;j<l;j++){
@@ -216,7 +312,7 @@ public partial class UltimateChangesCanvas {
             var army=UnitManager.Instance.GetAllUnits();
             Offer(T("Blessing","Požehnání"),T("+15% damage today","Dnes +15 % útok"),5,ready,delegate{s.BlessDay=d;});
             Offer(T("Heal army","Léčit vojsko"),"+"+10*l+" HP",4,Array.Exists(army,u=>u!=null&&!u.IsAway()&&!u.IsDead()&&u.GetHealth().GetHitpoints()<u.GetHealth().GetMaxHealth()),delegate{
-                foreach(var u in army)if(u!=null&&!u.IsAway()&&!u.IsDead()){var h=u.GetHealth();h.SetHitPoints(Mathf.Min(h.GetMaxHealth(),h.GetHitpoints()+10*l));}
+                foreach(var u in army)if(u!=null&&!u.IsAway()&&!u.IsDead()){var h=u.GetHealth();if(h.GetMaxHealth()>0)h.SetHitPoints(Mathf.Min(h.GetMaxHealth(),h.GetHitpoints()+10*l));}
             });
             var dead=Array.Find(army,u=>u!=null&&!u.IsHero()&&u.IsDead()&&!u.IsAway());
             int price=18-3*l;
@@ -234,8 +330,8 @@ public partial class UltimateChangesCanvas {
         }
         if(kind==20){
             for(int j=0;j<3;j++){
-                int i=j,n=s.Studies[i];string name=(cs?new[]{"Výroba","Útok","Živly"}:new[]{"Production","Attack","Elements"})[i];
-                Offer(name+" "+n+"/3",n==3?T("Complete","Hotovo"):n>=l?T("Upgrade university","Vylepši univerzitu"):"+"+10*(n+1)+" %",n<l?6*(n+1):0,n<l,delegate{s.Studies[i]++;});
+                int i=j,n=s.Studies[i];string name=(cs?new[]{"Obchod","Vojsko","Runy"}:new[]{"Trade","Army","Runes"})[i];
+                Offer(name+" "+n+"/3",n==3?T("Complete","Hotovo"):n>=l?T("Upgrade university","Vylepši univerzitu"):CampaignRules.StudyText(i,n,cs),n<l?6*(n+1):0,n<l,delegate{s.Studies[i]++;});
             }
         }
         if(kind==21){
@@ -243,7 +339,7 @@ public partial class UltimateChangesCanvas {
             if(s.ArenaResult!=0)Add(s.ArenaResult>0?T("Victory","Vítězství"):T("Defeat","Prohra"),T("Day ","Den ")+s.ArenaDay+(s.RestId>=0?T(" · Resting"," · Zotavení"):""),null);
             Add(T("Victory laurels","Vavříny vítězství"),"+"+5*s.Laurels+T("% army damage"," % útok vojska"),null);
         }
-        if(l<3)Offer(T("Upgrade","Vylepšit"),(cs?new[]{"Další kouzlo","+3 obchody","+10 HP léčení","+10 % úrok","+25 % nepřátel","Další výzkum","+5 bodů šance"}:new[]{"New spell","+3 trades","+10 healing","+10% interest","+25% enemies","Next research","+5 win chance"})[kind-15],12*l,true,delegate{s.GrandLevels[kind-15]++;});
+        if(kind!=22&&l<3)Offer(T("Upgrade","Vylepšit"),(cs?new[]{"Další kouzlo","+3 obchody","+10 HP léčení","+10 % úrok","+25 % nepřátel","Další výzkum","+5 bodů šance"}:new[]{"New spell","+3 trades","+10 healing","+10% interest","+25% enemies","Next research","+5 win chance"})[kind-15],12*l,true,delegate{s.GrandLevels[kind-15]++;});
         var remove=CampaignRules.RemovalOrder(building);
         bool locked=kind==18&&(s.Debt+s.Balance>0)||kind==19&&!ready||DaytimeManager.Instance.IsNight();
         Add(T("Dismantle","Rozebrat"),locked?T("Pending action","Nevyřízená akce"):T("Free plot","Uvolnit parcelu"),locked?null:(Action)delegate{

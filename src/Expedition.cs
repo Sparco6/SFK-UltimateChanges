@@ -10,7 +10,9 @@ using SuperFantasyKingdom;
 
 internal sealed class Veteran
 {
-    public int Ranks, Experience, Rhythm;
+    public string RuneItem;
+    public int RuneSlot,Rune;
+    public int Ranks, Experience, Rhythm, Blue;
     public string Path="";
 }
 internal sealed partial class Expedition
@@ -108,8 +110,12 @@ internal static partial class CampaignRules
         }
     static void ValidateRun(Expedition state,string id)
     {
+        if(state!=null){
+            if(state.Picks!=null&&state.Picks.Length==6)Array.Resize(ref state.Picks,8);
+            if(state.BossPicks!=null&&state.BossPicks.Length==6)Array.Resize(ref state.BossPicks,8);
+        }
         if(state==null||string.IsNullOrEmpty(id)||state.Run!=id||state.OwnerSlot<0||state.OwnerSlot>5||state.Veterans==null||state.Picks==null||
-           state.Picks.Length!=6||state.BossPicks==null||state.BossPicks.Length!=6||state.BossClaims<0||
+           state.Picks.Length!=8||state.BossPicks==null||state.BossPicks.Length!=8||state.BossClaims<0||
            state.LastVictoryDay<0||state.LastVictorySlot<0||state.LastVictorySlot>10||state.LastRushBoss< -1||state.LastRushBoss>3||state.LastRushDay<0||state.LastRushSlot<0||state.LastRushSlot>10||
            state.BossClaims>state.BossWins||state.ExtraWeeks<0||state.ExtraWeeks>1000000||state.Districts==null||
            state.Paid==null||state.Pens==null||state.Allies==null||state.Mutations==null)
@@ -117,19 +123,20 @@ internal static partial class CampaignRules
         if(state.RushSaveDay<0||state.RushSaveSlot<0||state.RushSaveSlot>10||state.RushSaveLeft<0||state.RushSaveLeft>10-state.RushSaveSlot||
            float.IsNaN(state.RushSaveWait)||state.RushSaveWait>60||(state.RushSaveWait<0&&state.RushSaveWait!=-1))
             throw new InvalidDataException("Invalid boss checkpoint");
+        if(state.InkOld!=null&&state.InkOld.Length!=3)throw new InvalidDataException("Invalid scribe history");
         if(!ValidGrand(state)||!ValidLaws(state)||!ValidCourt(state)||state.CastleStorageTier<0||state.CastleStorageTier>2||state.Forge<0||state.Forge>10||state.Research<0||state.Research>10||state.Remains<0||state.Remains>9999||
            state.Elixir<0||state.Elixir>3||state.ElixirDay<0||state.TrainingDay<0||state.BaitDay<0||state.Catalysts<0)
             throw new InvalidDataException("Invalid facility progress");
         foreach(var payment in state.Paid)
             if(payment.Value<0||!state.Districts.ContainsKey(payment.Key))throw new InvalidDataException("Invalid annex payment");
         long claims=0;
-        for(int i=0;i<6;i++){
+        for(int i=0;i<8;i++){
             if(state.Picks[i]<0||state.BossPicks[i]<0)throw new InvalidDataException("Invalid reward");
             claims+=state.BossPicks[i];
         }
         if(claims!=state.BossClaims)throw new InvalidDataException("Boss reward count mismatch");
         foreach(var v in state.Veterans.Values)
-            if(v==null||v.Rhythm<0||v.Rhythm>3||v.Ranks<0||v.Experience<0||v.Experience>9000)throw new InvalidDataException("Invalid veteran");
+            if(v==null||v.Rune<0||v.Rune>4||v.RuneSlot<0||v.Blue<0||v.Blue>3||v.Rhythm<0||v.Rhythm>3||v.Ranks<0||v.Experience<0||v.Experience>9000)throw new InvalidDataException("Invalid veteran");
         foreach(var entry in state.Pens)ValidateCreature(entry.Key,entry.Value);
         if(state.Fallen!=null||state.FallenKey!=null){
             ValidateCreature(state.FallenKey,state.Fallen);
@@ -216,7 +223,7 @@ internal static partial class CampaignRules
         if(ResourceManager.Instance==null||price<0||ResourceManager.Instance.GetCoins()<price)
             throw new Exception(UCText.Pick("Not enough coins.","Nedostatek mincí."));
         UltimateChanges.Self.Session.Backup();
-        if(price>0)ResourceManager.Instance.SetCoins(ResourceManager.Instance.GetCoins()-price);
+        if(price>0)Credit(-price);
     }
     internal static readonly string[] RankPaths={"Guardian","Berserker","Paladin","Ranger","Sniper","Elementalist","Pyromancer","Frost Mage","Storm Mage","Assassin","Beastmaster","Engineer","Necromancer","Blood Mage","Druid","Summoner"};
     internal static readonly int[] PathGroups={0,0,0,1,1,1,2,2,2,0,1,1,2,2,2,2};
@@ -270,11 +277,19 @@ internal static partial class CampaignRules
     {
         UnitBase u=actor as UnitBase;
         if(u==null||Run==null)return;
-        if(kind=="damage")value*=1+.04f*Run.Forge;
-        if(kind=="hp")value*=(1+.05f*Run.Research)*(Law(Guard)?1.15f:1f);
+        if(kind=="hp"&&Law(Guard))value*=1.15f;
         EquipmentBonus(u,kind,ref value);
         AllyStats(u,kind,ref value);
         Veteran v=Record(u);if(v==null)return;
+        if(v.Blue>0&&u.GetRank()==3&&!u.IsHero()&&Companion(u)==null){
+            int group=TrainingGroup(u);
+            if(kind=="cooldown")value*=.90f;
+            if(v.Blue>=2){
+                if(group==0&&kind=="area")value*=1.5f;
+                if(group==1&&kind=="amount")value+=1;
+                if(group==2&&kind=="duration")value*=1.5f;
+            }
+        }
         int cap=RankLimit(u),n=ActiveRank(v.Ranks,cap);
         int levels=Mastery(u,v);
         if(kind=="damage"||kind=="hp")value*=1+.05f*levels;
@@ -322,7 +337,7 @@ internal static partial class CampaignRules
         foreach(var veteran in state.Veterans.Values)ranks+=veteran.Ranks;
         foreach(var level in state.Mutations.Values)mutations+=level;
         foreach(var amount in state.Picks)offers+=amount;
-        foreach(var kind in state.Districts.Values)if(kind>=9&&kind<15)annexes++;
+        foreach(var kind in state.Districts.Values)if(IsWing(kind))annexes++;
         Action<string,string,long> add=delegate(string en,string cz,long total){
             if(total>0)lines.Add((cs?cz:en)+"  "+total);
         };

@@ -11,13 +11,15 @@ internal sealed partial class Expedition
     // the original building, so removing the mod leaves a playable city.
     public Dictionary<string,int> Districts=new Dictionary<string,int>();
     public Dictionary<string,int> Paid=new Dictionary<string,int>();
-    public int CastleStorageTier;
+    public int CastleStorageTier,HoneyDay,InkDay,InkClaim;
+    public bool InkBoss;
+    public int[] InkOld;
     public int Research,Forge,ElixirDay,Elixir,TrainingDay,Remains;
 }
 internal static partial class CampaignRules
 {
     internal const int Barrack=1,Grounds=2,Smith=3,Alchemist=4,Warehouse=5,Lab=6,Academy=7,Tower=8;
-    internal static readonly int[] Costs={0,12,10,16,12,8,18,20,22,4,5,7,9,10,12,24,16,24,20,30,28,22};
+    internal static readonly int[] Costs={0,12,10,16,12,8,18,20,22,4,5,7,9,10,12,24,16,24,20,30,28,22,25,8,14,10,16};
     internal static string Plot(BuildingCity b)
     {
         Vector3 p=b.GetPosition();
@@ -41,6 +43,35 @@ internal static partial class CampaignRules
     internal static float BuildFactor(BuildingCity b){
         return Current.HasMode("Sandbox")?0:Current.Read("buildCost",BuildingKey(b))*(Law(Builders)?.8f:1f)*(Current.HasMode("Survival Economy")?1.5f:1);
     }
+    internal static bool IsWing(int k){return k>=9&&k<=14||k>=23&&k<=26;}
+    internal static void Jewel(BuildingCity b,UnitBase unit,int slot,string item){
+        CheckPlot(b);
+        int k=District(b);
+        if(k!=(unit==null?24:26))throw new InvalidOperationException();
+        var pool=unit==null?DraftItems():null;
+        if(unit==null&&pool.Count==0)throw new InvalidOperationException();
+        if(unit!=null){
+            CheckGearUnit(unit);
+            if(!GearMatches(unit.GetItems(),slot,item))throw new InvalidOperationException();
+        }
+        Spend(0);
+        var r=ResourceManager.Instance;
+        const ResourceType type=ResourceType.Ingot;
+        int n=k==24?3:2;
+        bool free=Current.HasMode("Sandbox");
+        if(!free&&(r.GetResourceAvailableAmount(type,true)<n||!PayMaterials(n,()=>r.GetResourceAvailableAmount(type,false),()=>ConsumeIngredients(r,type,n),a=>r.AddResource(type,a))))
+            throw new InvalidOperationException(UCText.Pick("Not enough ingots","Chybí cihly"));
+        try{
+            if(k==24)ItemManager.Instance.SpawnDragItem(pool[waveRandom.Next(pool.Count)],RaceManager.Instance.GetCastlePosition()+Vector2.down,false);
+            else{
+                var v=Record(unit,true);
+                int roll=waveRandom.Next(1,5);
+                if(v.Rune==roll)roll=roll%4+1;
+                v.Rune=roll;v.RuneItem=item;v.RuneSlot=slot;
+            }
+        }catch{if(!free)r.AddResource(type,n);throw;}
+        WorkedAt[k]=b;WorkedUntil[k]=Time.time+2.5f;Run.Dirty=true;
+    }
     internal static int AnnexCost(BuildingCity b,int kind)
     {
         return Scaled(Costs[kind],BuildFactor(b));
@@ -48,9 +79,10 @@ internal static partial class CampaignRules
     internal static void Construct(BuildingCity b,int kind)
     {
         CheckPlot(b);
-        if(kind<9||kind>=15||District(b)!=0||Built(kind))throw new Exception(UCText.Pick("Occupied plot or duplicate facility.","Obsazená parcela nebo duplicitní budova."));
+        if(!IsWing(kind)||District(b)!=0||Built(kind))throw new Exception(UCText.Pick("Occupied plot or duplicate facility.","Obsazená parcela nebo duplicitní budova."));
         string id=Plot(b);
         int price=AnnexCost(b,kind);Spend(price);
+        if(kind==23)Run.HoneyDay=CampaignDay;
         Run.Paid[id]=price;Run.Districts[id]=kind;Run.Dirty=true;
     }
     internal static int Refund(BuildingCity b)
@@ -72,7 +104,7 @@ internal static partial class CampaignRules
         if(Run==null||__0==null)return;
         int kind=District(__0);
         if(kind==0||!DropDistrict(Run,Plot(__0),kind))return;
-        if(kind<15){WorkedAt[kind]=null;WorkedUntil[kind]=0;}else Run.GrandLevels[kind-15]=0;
+        if(kind<15||IsWing(kind)){WorkedAt[kind]=null;WorkedUntil[kind]=0;}else if(kind==22){Run.LodgeUpgrades=0;DismissLodge(__0);}else Run.GrandLevels[kind-15]=0;
     }
     internal static Action RemovalOrder(BuildingCity b){
         var state=Run;
@@ -187,8 +219,8 @@ internal static partial class CampaignRules
     }
     // Building.TakeResource consumes the last unreserved packet once per requested unit.
     // The HUD quantity includes reservations and can be capped by the storage limit.
-    internal static readonly float[] WorkedUntil=new float[15];
-    internal static readonly BuildingCity[] WorkedAt=new BuildingCity[15];
+    internal static readonly float[] WorkedUntil=new float[27];
+    internal static readonly BuildingCity[] WorkedAt=new BuildingCity[27];
     internal static string MaterialIssue(int kind,bool cs){
         var type=Materials[kind];
         if(type==ResourceType.None||Current.HasMode("Sandbox"))return null;
@@ -314,7 +346,7 @@ internal static partial class CampaignRules
         switch(kind){
             case Grounds:TrainArmy(4);break;
             case Smith:Run.Forge++;break;
-            case Academy:WithVitals(delegate{Run.Research++;});break;
+            case Academy:Run.Research++;break;
 
             case Alchemist:Run.ElixirDay=CampaignDay;Run.Elixir=option;break;
             case Tower:RaiseFallen();break;
@@ -360,8 +392,8 @@ public partial class UltimateChangesCanvas
     int plotIndex,facility=9;
     BuildingCity confirmRemoval;
     int confirmKind;
-    internal static string[] FacilityNames(bool czech){return czech?new[]{"Volné","Kasárna monster","Cvičiště","Pokročilá kovárna","Alchymista","Sklad","Laboratoř monster","Akademie","Věž nekromanta","Ruční mlýn","Chlebová pec","Udírna","Varna","Drtič kamene","Tavicí pec","Čarodějova věž","Velké tržiště","Velká katedrála","Královská banka","Prastarý portál","Královská univerzita","Gladiátorská aréna"}:
-            new[]{"Empty","Monster Barracks","Training Grounds","Advanced Blacksmith","Alchemist","Warehouse","Monster Laboratory","Academy","Necromancer Tower","Hand mill","Bread oven","Smokehouse","Brew kettle","Rock crusher","Smelting furnace","Wizard Tower","Grand Marketplace","Grand Cathedral","Royal Bank","Ancient Portal","Royal University","Gladiator Arena"};}
+    internal static string[] FacilityNames(bool czech){return czech?new[]{"Volné","Kasárna monster","Cvičiště","Pokročilá kovárna","Alchymista","Sklad","Laboratoř monster","Akademie","Věž nekromanta","Ruční mlýn","Chlebová pec","Udírna","Varna","Drtič kamene","Tavicí pec","Čarodějova věž","Velké tržiště","Velká katedrála","Královská banka","Prastarý portál","Královská univerzita","Gladiátorská aréna","Dělnická ubytovna","Včelín","Klenotník","Písařský stůl","Očarovatel"}:
+            new[]{"Empty","Monster Barracks","Training Grounds","Advanced Blacksmith","Alchemist","Warehouse","Monster Laboratory","Academy","Necromancer Tower","Hand mill","Bread oven","Smokehouse","Brew kettle","Rock crusher","Smelting furnace","Wizard Tower","Grand Marketplace","Grand Cathedral","Royal Bank","Ancient Portal","Royal University","Gladiator Arena","Workers' Lodge","Apiary","Jeweler","Scribe's Desk","Enchanter"};}
     void DistrictPanel(Transform p)
     {
         Btn(p,L("Rules","Pravidla"),1000,57,195,40,delegate{districtView=false;OpenBench();});
@@ -376,8 +408,8 @@ public partial class UltimateChangesCanvas
         BuildingCity b=list[plotIndex];
         int active=CampaignRules.District(b);
         var names=FacilityNames(UCText.Czech);
-        string[] descriptions=UCText.Czech?new[]{"","Šance na zajetí +10 %. Návnada přidá dalších 15 % dnes.","Každé ráno +2 XP. Výcvik přidá 4 XP dostupným jednotkám.","Každé vylepšení přidá armádě 4 % poškození. Stupeň "+state.Forge+"/10.","Dnešní útoky získají element a 25 % šanci na efekt.","Dvojnásobná kapacita této budovy. Vyrob 1 prkno.","Katalyzátor nahrazuje duplikát pro evoluci. Zásoba "+state.Catalysts,"Výzkum přidá armádě 5 % zdraví. Stupeň "+state.Research+"/10.","Ostatky "+state.Remains+" • Oživ poslední běžné monstrum pro bezplatný nábor. "}:
-            new[]{"","+10% capture chance. Craft bait for another 15% today.","Gain 2 XP each morning. Drill grants 4 XP to available units.","Each upgrade adds 4% army damage. Tier "+state.Forge+"/10.","Infuse attacks for today with a 25% chance to inflict a status.","Double this plot's storage. Convert wood into one board.","A catalyst replaces a duplicate for ally evolution. Stock "+state.Catalysts,"Research adds 5% army health per tier. Tier "+state.Research+"/10.","Remains "+state.Remains+" • Raise the last common monster for free recruitment. "};
+        string[] descriptions=UCText.Czech?new[]{"","Šance na zajetí +10 %. Návnada přidá dalších 15 % dnes.","Každé ráno +2 XP. Výcvik přidá 4 XP dostupným jednotkám.","Pravidelné omráčení mimo bossy. Stupeň "+state.Forge+"/10.","Dnešní útoky získají element a 25 % šanci na efekt.","Dvojnásobná kapacita této budovy. Vyrob 1 prkno.","Katalyzátor nahrazuje duplikát pro evoluci. Zásoba "+state.Catalysts,"Zásahy léčí nejzraněnějšího. Stupeň "+state.Research+"/10.","Ostatky "+state.Remains+" • Oživ poslední běžné monstrum pro bezplatný nábor. "}:
+            new[]{"","+10% capture chance. Craft bait for another 15% today.","Gain 2 XP each morning. Drill grants 4 XP to available units.","Periodic stun except bosses. Tier "+state.Forge+"/10.","Infuse attacks for today with a 25% chance to inflict a status.","Double this plot's storage. Convert wood into one board.","A catalyst replaces a duplicate for ally evolution. Stock "+state.Catalysts,"Hits heal the most wounded ally. Tier "+state.Research+"/10.","Remains "+state.Remains+" • Raise the last common monster for free recruitment. "};
         Label(p,L("Build one annex per existing city plot. Select the host building below.","Na jednu parcelu se vejde jedna přístavba. Vyber hlavní budovu."),274,103,965,40,16,Muted);
         Btn(p,"<",274,155,48,44,delegate{confirmRemoval=null;plotIndex=(plotIndex+list.Count-1)%list.Count;OpenBench();});
         Label(p,b.GetBuildingType()+"  #"+b.GetIdentifier()+"    /    "+names[active]+"     "+(plotIndex+1)+" / "+list.Count,344,155,820,44,20,Accent);
@@ -389,18 +421,19 @@ public partial class UltimateChangesCanvas
         if(active>0&&active<9){
             var model=Obj("Facility",p,672,236,168,196).AddComponent<UnityEngine.UI.Image>();
             model.sprite=House(active,16);model.preserveAspect=true;model.raycastTarget=false;
-        }else for(int i=9;i<15;i++){
+        }else for(int pos=0;pos<10;pos++){
+            int i=pos<6?9+pos:17+pos;
             int n=i;
             bool selected=(active==0?facility:active)==i;
-            var button=Btn(p,names[i],274+(i-9)%2*490,222+(i-9)/2*61,478,54,delegate{facility=n;confirmRemoval=null;OpenBench();},selected?Chosen:RowColor,17);
-            var badge=Obj("Crest",button.transform,12,10,33,33).AddComponent<UnityEngine.UI.Image>();
+            var button=Btn(p,names[i],274+pos%2*490,222+pos/2*50,478,46,delegate{facility=n;confirmRemoval=null;OpenBench();},selected?Chosen:RowColor,17);
+            var badge=Obj("Crest",button.transform,12,6,33,33).AddComponent<UnityEngine.UI.Image>();
             badge.sprite=Wing(i);badge.raycastTarget=false;
             button.interactable=active==0||selected;
         }
         int chosen=active==0?facility:active;
         Label(p,chosen>=9?FacilityHints(UCText.Czech)[chosen]:descriptions[chosen],274,480,958,52,17,White);
-        string cost=CampaignRules.Quantities[chosen]+" "+(chosen==8?L("remains","ostatky"):CampaignRules.Materials[chosen].ToString());
-        if(chosen!=CampaignRules.Tower&&CampaignRules.Current.HasMode("Sandbox"))cost=L("Free in Sandbox","V režimu Pískoviště zdarma");
+        string cost=chosen>=23?L("Use in town","Použij ve městě"):CampaignRules.Quantities[chosen]+" "+(chosen==8?L("remains","ostatky"):CampaignRules.Materials[chosen].ToString());
+        if(chosen<23&&chosen!=CampaignRules.Tower&&CampaignRules.Current.HasMode("Sandbox"))cost=L("Free in Sandbox","V režimu Pískoviště zdarma");
         Label(p,L("Recipe cost   ","Cena receptu   ")+cost,274,536,940,37,16,Muted);
         if(active==0){
             int price=CampaignRules.AnnexCost(b,chosen);
@@ -507,6 +540,10 @@ internal static partial class CampaignRules {
         if(Run==null||!CustomRun||DaytimeManager.Instance.IsLoading()||ResourceManager.Instance==null)return;
         var r=ResourceManager.Instance;
         int day=CampaignDay,phase=(int)DaytimeManager.Instance.GetDaytimePhase();
+        if(phase==0&&day>Run.HoneyDay&&HappinessManager.Instance!=null&&Built(23)){
+            Run.HoneyDay=day;Run.Dirty=true;
+            r.AddResource(ResourceType.Berry,1);HappinessManager.Instance.AddToHappiness(1);
+        }
         if(phase==0&&TaxDue(Run,day)&&HappinessManager.Instance!=null){
             Run.TaxDay=day;Run.Dirty=true;
             r.AddResource(ResourceType.Coins,5);HappinessManager.Instance.AddToHappiness(-2);

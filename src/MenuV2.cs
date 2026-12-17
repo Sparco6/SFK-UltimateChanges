@@ -174,7 +174,12 @@ public partial class UltimateChangesCanvas : MonoBehaviour
         RefreshBadges();RefreshCrests();bool ready=CampaignRules.DraftReady;
         int rest=CampaignRules.RestSeconds,encounter=CampaignRules.NextEncounter;
         OfferReward(ready);
-        bool showAction=!dim.activeSelf&&(OverlayManager.Instance==null||!OverlayManager.Instance.IsOpen())&&(ready||rest>=0||CampaignRules.Current.Read("showInsert")>0);
+        var grid=GridManager.Instance;
+        bool placing=grid!=null&&(grid.IsMovingUnit()||grid.IsInNewUnitMode()||grid.IsInSelectButtonMode());
+        var launchBar=(RectTransform)launcher.transform.parent;
+        var target=new Vector2(Session.InGame?-348:0,6);
+        if(launchBar.anchoredPosition!=target)launchBar.anchoredPosition=target;
+        bool showAction=(GameManager.Instance==null||!GameManager.Instance.IsGameOver())&&!placing&&!dim.activeSelf&&(OverlayManager.Instance==null||!OverlayManager.Instance.IsOpen())&&(ready||rest>=0||CampaignRules.Current.Read("showInsert")>0);
         if(launcher.transform.parent.gameObject.activeSelf!=showAction)launcher.transform.parent.gameObject.SetActive(showAction);
         if(lastReward!=ready||lastRest!=rest||lastEncounter!=encounter){
             bool opened=ready&&!lastReward;
@@ -250,7 +255,7 @@ public partial class UltimateChangesCanvas : MonoBehaviour
         scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
         canvasRoot.AddComponent<GraphicRaycaster>();
         builtCzech=UCText.Czech;lastReward=false;lastRest=-1;lastEncounter=0;
-        launcher=Btn(canvasRoot.transform,"ULTIMATE CHANGES  /  INSERT",803,1038,314,36,OpenLauncher,Wood,17).GetComponentInChildren<Text>();
+        launcher=Btn(canvasRoot.transform,"ULTIMATE CHANGES  /  INSERT",455,1038,314,36,OpenLauncher,Wood,17).GetComponentInChildren<Text>();
         var launchRect=(RectTransform)launcher.transform.parent;
         launchRect.anchorMin=launchRect.anchorMax=launchRect.pivot=new Vector2(.5f,0);
         launchRect.anchoredPosition=new Vector2(0,6);
@@ -448,6 +453,10 @@ public partial class UltimateChangesCanvas : MonoBehaviour
         Btn(choicePopup.transform,UCText.Pick("Next","Další"),238,433,205,36,delegate{selectedPage++;draw();},RowColor,14);
         Label(choicePopup.transform,UCText.Pick("Select to apply. Undo restores the previous value.","Výběr potvrdí změnu. Vrátit změnu ji obnoví."),468,433,485,36,14,Muted);draw();
     }
+    System.Collections.IEnumerator RestoreUnlockText(Button b,string caption){
+        yield return new WaitForSecondsRealtime(5.05f);
+        if(b!=null)b.GetComponentInChildren<Text>().text=caption;
+    }
     void BuildOverview()
     {
         pageText.text="";sectionCaption.text=UCText.Pick("QUICK TOGGLES","RYCHLÉ PŘEPÍNAČE");
@@ -460,6 +469,43 @@ public partial class UltimateChangesCanvas : MonoBehaviour
             b=Btn(root.transform,Mod.OptionText(i),20+(i%2)*468,110+(i/2)*62,450,50,delegate{Mod.ToggleOption(option);b.GetComponentInChildren<Text>().text=Mod.OptionText(option);Session.Status=Mod.StatusText;},i==3?Wood:RowColor,17);
             b.GetComponentInChildren<Text>().alignment=TextAnchor.MiddleLeft;
         }
+        Button unlock=null;float until=-1;var owner=CampaignRules.Run;
+        string caption=UCText.Pick("Unlock all quest units","Odemknout všechny jednotky z úkolů");
+        unlock=Btn(root.transform,caption,488,234,462,50,delegate{
+            if(!Session.InGame||owner==null||owner!=CampaignRules.Run||PermanentDataManager.Instance==null||UnlockedUnitsManager.Instance==null||MainManager.Instance.IsChallenge())
+                throw new Exception(UCText.Pick("Open your kingdom first.","Nejdřív otevři království."));
+            if(Time.unscaledTime>until){
+                until=Time.unscaledTime+5;
+                unlock.GetComponentInChildren<Text>().text=UCText.Pick("Confirm permanent unlock (5 s)","Potvrdit trvalé odemčení (5 s)");
+                Session.Status=UCText.Pick("Applies to this profile. No achievement rewards.","Platí pro tento profil. Bez odměn za úspěchy.");
+                StartCoroutine(RestoreUnlockText(unlock,caption));
+                return;
+            }
+            until=-1;unlock.GetComponentInChildren<Text>().text=caption;
+            var ids=new Dictionary<string,string>();
+            var catalog=AddressablesManager.Instance;
+            foreach(var a in catalog.GetAchievements()){
+                if(a==null||string.IsNullOrEmpty(a.unlock)||string.IsNullOrEmpty(a.name))continue;
+                Unit unit;
+                if(catalog.GetAllUnits().TryGetValue(a.unlock,out unit)&&unit!=null&&!unit.IsHero()&&unit.GetEntityIdentifier()==a.unlock)
+                    ids[a.unlock]=a.name;
+            }
+            foreach(var q in Resources.FindObjectsOfTypeAll<SuperFantasyKingdom.Clickable.UnitQuest>()){
+                if(q==null||!q.gameObject.scene.IsValid()||!q.gameObject.scene.isLoaded)continue;
+                string unit=EditorSession.Get(q,"entityIdentifier") as string;
+                string task=EditorSession.Get(q,"requiredAchievement") as string;
+                if(!string.IsNullOrEmpty(unit)&&!string.IsNullOrEmpty(task)&&AddressablesManager.Instance.GetAllUnits().ContainsKey(unit))ids[unit]=task;
+            }
+            if(ids.Count==0)throw new Exception(UCText.Pick("No unit quests found here.","Zde nejsou úkoly pro jednotky."));
+            Session.Backup();int count=0;
+            foreach(var pair in ids){
+                var data=PermanentDataManager.Instance;
+                data.AddSolvedUnitQuests(pair.Value);
+                if(data.AddUnlockedUnit(pair.Key))count++;
+                UnlockedUnitsManager.Instance.UnlockUnit(pair.Key);
+            }
+            Session.Status=UCText.Pick("New units unlocked: ","Nově odemčené jednotky: ")+count+" / "+ids.Count;
+        },RowColor,16);
         Button freeze=null;
         freeze=Btn(root.transform,(Session.FreezeClock?UCText.Pick("[ON] ","[ZAP] "):UCText.Pick("[OFF] ","[VYP] "))+UCText.Pick("Freeze clock","Zastavit herní hodiny"),20,352,450,44,delegate{if(!Session.InGame)throw new Exception(UCText.Pick("Load a kingdom first.","Nejdříve načti království."));Session.FreezeClock=!Session.FreezeClock;freeze.GetComponentInChildren<Text>().text=(Session.FreezeClock?UCText.Pick("[ON] ","[ZAP] "):UCText.Pick("[OFF] ","[VYP] "))+UCText.Pick("Freeze clock","Zastavit herní hodiny");Session.Status=UCText.Pick("Clock ","Hodiny ")+(Session.FreezeClock?UCText.Pick("paused. Units and controls remain active.","zastaveny; jednotky a ovládání běží."):UCText.Pick("resumed.","znovu běží."));},RowColor,16);
         Btn(root.transform,UCText.Pick("Back up saves","Záloha uložených pozic"),488,352,462,44,delegate{Session.Backup();Session.Status=UCText.Pick("Save backup is ready.","Záloha uložených souborů je připravena.");},RowColor,16);

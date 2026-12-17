@@ -297,7 +297,7 @@ public partial class UltimateChangesCanvas
     static void Specializations(SuperFantasyKingdom.UnitBase u,Veteran v,out string[] paths,out string[] labels,out string[] perks){
         paths=new[]{"Sniper","Ranger","Elementalist"};
         labels=new[]{L("Sniper","Odstřelovač"),L("Ranger","Hraničář"),L("Elementalist","Elementalista")};
-        perks=new[]{L("+30% range, +50% damage, +25% cooldown","+30 % dosah, +50 % poškození, +25 % prodleva"),L("+1 shot, −20% cooldown, −28% damage. Poison every 4th hit","+1 střela, −20 % prodleva, −28 % útok. Každý 4. zásah otráví"),L("Fire, +35% area, +25% duration, −15% damage","Oheň, +35 % plocha, +25 % trvání, −15 % poškození")};
+        perks=new[]{L("Spotter (assign) · +30% range, +50% damage, +25% cooldown","Značka (přiřadit) · +30 % dosah, +50 % útok, +25 % prodleva"),L("+1 shot, −20% cooldown, −28% damage. Poison every 4th hit","+1 střela, −20 % prodleva, −28 % útok. Každý 4. zásah otráví"),L("Fire, +35% area, +25% duration, −15% damage","Oheň, +35 % plocha, +25 % trvání, −15 % poškození")};
         string locked=v!=null&&v.Ranks>0?v.Path:null;
         bool melee=locked==null?CampaignRules.TrainingGroup(u)==0:Array.IndexOf(CampaignRules.RankPaths,locked)>=0&&CampaignRules.PathGroups[Array.IndexOf(CampaignRules.RankPaths,locked)]==0;
         bool caster=locked==null?CampaignRules.TrainingGroup(u)==2:Array.IndexOf(CampaignRules.RankPaths,locked)>=0&&CampaignRules.PathGroups[Array.IndexOf(CampaignRules.RankPaths,locked)]==2;
@@ -308,11 +308,11 @@ public partial class UltimateChangesCanvas
         }else if(caster){
             paths=new[]{"Pyromancer","Frost Mage","Storm Mage"};
             labels=new[]{L("Pyromancer","Pyromant"),L("Frost Mage","Ledový mág"),L("Storm Mage","Bouřkový mág")};
-            perks=new[]{L("Fire, 45% burn, +20% area, −15% range","Oheň, 45 % zapálení, +20 % plocha, −15 % dosah"),L("Ice, 20% freeze on non-bosses, −20% damage","Led, 20 % zmrazení mimo bossy, −20 % poškození"),L("Lightning, 30% shock, +1 hit, +20% cooldown","Blesk, 30 % šok, +1 zásah, +20 % prodleva")};
+            perks=new[]{L("Fire, 45% burn, +20% area, −15% range","Oheň, 45 % zapálení, +20 % plocha, −15 % dosah"),L("Shards (assign) · 20% freeze except bosses, −20% damage","Střepiny (přiřadit) · 20 % mráz mimo bossy, −20 % útok"),L("Lightning, 30% shock, +1 hit, +20% cooldown","Blesk, 30 % šok, +1 zásah, +20 % prodleva")};
         }
         int group=melee?0:caster?2:1;
         string[] more={"Vrah","Krotitel","Inženýr","Nekromant","Krvavý mág","Druid","Vyvolávač"};
-        string[] effects={L("Blink to weakest foe every 6s","Výpad k nejslabšímu každých 6 s"),L("Nearby monsters deal +25% damage","Blízká monstra +25 % útok"),L("Build a turret for 8s every 12s","Věž na 8 s každých 12 s"),L("Raise a slain foe for 8s","Oživí zabitého nepřítele na 8 s"),L("Spend 5% HP for +60% damage every 2s","Za 5 % HP +60 % útok každé 2 s"),L("Healing grove: 4% HP/s for 5s","Hájek léčí 4 % HP/s po 5 s"),L("Call a spirit for 9s every 12s","Duch na 9 s každých 12 s")};
+        string[] effects={L("Shadow strikes lowest HP for 150% damage every 6s","Stín udeří na cíl s nejméně HP za 150 % útoku každých 6 s"),L("Nearby recruited monsters deal +25% damage","Blízká najatá monstra +25 % útok"),L("Build a turret for 8s every 12s","Věž na 8 s každých 12 s"),L("Raise one slain regular foe as a spirit for 8s","Na 8 s vyvolá ducha jednoho zabitého běžného nepřítele"),L("Spend 5% HP for +60% damage every 2s","Za 5 % HP +60 % útok každé 2 s"),L("Healing grove: 4% HP/s for 5s","Hájek léčí 4 % HP/s po 5 s"),L("Call a spirit for 9s every 12s","Duch na 9 s každých 12 s")};
         for(int i=9;i<CampaignRules.RankPaths.Length;i++){
             if(CampaignRules.PathGroups[i]!=group)continue;
             int n=paths.Length;
@@ -321,7 +321,7 @@ public partial class UltimateChangesCanvas
         }
     }
     void CheckName(){if(string.Equals(profileName,"active",StringComparison.OrdinalIgnoreCase))throw new ArgumentException(L("Reserved name","Vyhrazený název"));}
-    static string[] RewardLabels(){return new[]{L("+15% health","+15 % zdraví"),L("+12% damage","+12 % poškození"),L("+10% attack speed","+10 % rychlost útoku"),L("+8% range","+8 % dosah"),L("+20% worker speed","+20 % rychlost dělníků"),L("+20% production","+20 % výroba")};}
+    static string[] RewardLabels(){return new[]{L("+15% health","+15 % zdraví"),L("+12% damage","+12 % poškození"),L("+10% attack speed","+10 % rychlost útoku"),L("+8% range","+8 % dosah"),L("+20% worker speed","+20 % rychlost dělníků"),L("+20% production","+20 % výroba"),L("Random relic","Náhodná relikvie"),L("Random item","Náhodný předmět")};}
     static readonly string[] modeEn={"Original mode with your custom settings","Capture enemies and recruit them in Barracks","Repeat days 22–28 with tougher enemies","Triple the size of regular waves","Fight a rotating boss each day","Shuffle waves, daily attack styles and elements","Pick one bonus every day after day one","No revivals, stronger enemies","Free purchases where the game allows","Independent ranks with no default limit","Slower production and costlier upgrades"};
     static readonly string[] modeCs={"Původní režim s vlastním nastavením","Zajímej monstra a najímej je v kasárnách","Opakuj dny 22–28 se silnějšími nepřáteli","Trojnásobný počet nepřátel ve vlnách","Každý den jiný boss","Náhodné vlny, denní styly útoku a elementy","Od druhého dne vyber denně jeden bonus","Bez oživení, silnější nepřátelé","Nákupy zdarma podle pravidel hry","Samostatné hodnosti bez výchozího limitu","Pomalejší výroba a dražší vylepšení"};
         
@@ -350,9 +350,10 @@ public partial class UltimateChangesCanvas
             Label(p,hints[style],772,622,470,32,15,Accent);
         }else if(Session.InGame)Label(p,L("Campaign day ","Den výpravy ")+CampaignRules.CampaignDay,772,581,463,52,19,Accent);
         if(CampaignRules.DraftReady){
-            Label(p,CampaignRules.RewardReady?L("Boss rewards remaining   ","Zbývající odměny za bosse   ")+(CampaignRules.Run.BossWins-CampaignRules.Run.BossClaims):L("Choose one permanent bonus for this run","Vyber jeden bonus pro tuto výpravu"),274,664,961,35,16,Gold);
+            Label(p,CampaignRules.RewardReady?L("Boss rewards remaining   ","Zbývající odměny za bosse   ")+(CampaignRules.Run.BossWins-CampaignRules.Run.BossClaims):L("Choose one reward for this run","Vyber jeden bonus pro tuto výpravu"),274,664,961,35,16,Gold);
             string[] cards=RewardLabels();
             var offer=CampaignRules.Offer();int[] choice=offer.cards;
+            if(offer.CanRewrite())Btn(p,L("Reroll","Přelosovat"),1040,663,190,38,delegate{RuleAction(delegate{offer.Rewrite();OpenBench();});},Chosen,16);
             for(int j=0;j<3;j++){
                 int card=choice[j];
                 Btn(p,cards[card],274+j*327,708,315,60,delegate{RuleAction(delegate{offer.Choose(card);OpenBench();});},Chosen,17);

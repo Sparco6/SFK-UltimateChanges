@@ -1,6 +1,6 @@
 # Ultimate Changes 4.0 | Community playtest | Windows x64
 
-[Download the Windows ZIP with BepInEx 5.4.23.6](https://github.com/Sparco6/SFK-UltimateChanges/releases/download/v4.0.0/UltimateChanges-4.0-Windows-x64.zip)
+[Download the Windows ZIP with BepInEx 5.4.23.6](https://github.com/Sparco6/SFK-UltimateChanges/releases/download/v4.0.1/UltimateChanges-4.0-Build2-Windows-x64.zip)
 
 Back up your saves and start with a spare profile. Built against Super Fantasy Kingdom 0.8.075. Offline checks passed. Live combat, payouts and save transitions still need playtesting.
 
@@ -11,10 +11,23 @@ Back up your saves and start with a spare profile. Built against Super Fantasy K
 3. Launch through Steam. Press Insert for rules, language and the live editor. Try Evolution Mode, then Training Grounds → Specializations during daylight. Your first promotion locks the path.
 4. To uninstall, close the game and move UltimateChanges.dll outside BepInEx/plugins. Saved changes can persist. Keep your backups and the UC4 run files in BepInEx/config.
 
+## Build 2 changes since v4.0.0
+
+- All 56 ranked units now get three blue stars after gold, with a unique ability at the third blue star.
+- The Human kingdom gains ten connected building plots unlocked between 1,100 and 1,900 fame.
+- The five-tier Workers' Lodge adds three workers per tier.
+- Four new annexes add daily food and happiness, item crafting, reward rerolls and gear enchantments.
+- Run rewards can now include a random item or relic.
+- Royal University, the Advanced Blacksmith and the Academy gain new production, healing and combat effects.
+- Castle storage upgrades to 64 and 128 now use the native upgrade panel.
+- Recruitment now uses the captured monster's appearance and training previews explain specialization effects.
+- The live editor adds crown controls and a confirmation step for unlocking all quest units.
+- The resource bar, building placement and keyboard handling have been adjusted.
+
 ## What to try
 
 - Combine daily rewards, Boss Rush and other campaign modes. Recruit monsters and try 16 specializations across three attack groups.
-- Build eight small facilities, six annexes and seven large buildings with three visual tiers. Large buildings use the four native tabs and material costs.
+- Build eight small facilities, ten annexes and eight large buildings. Large buildings use the four native tabs and material costs.
 - Try decrees, expeditions, the treasury, university research, spells and the daily arena. Arena duels are simulated. Spirits and turrets are temporary combat effects.
 - Check the income icon beside each building name. Each standalone facility contributes one unit at morning collection. Annexes keep the host's income.
 
@@ -22,7 +35,7 @@ Back up your saves and start with a spare profile. Built against Super Fantasy K
 | --- | --- |
 | Coins | Advanced Blacksmith, Warehouse, Monster Laboratory, Royal Bank, Royal University |
 | Faith | Alchemist, Academy, Necromancer Tower, Wizard Tower, Grand Cathedral, Ancient Portal |
-| Happiness | Monster Barracks, Training Grounds, Grand Marketplace, Gladiator Arena |
+| Happiness | Monster Barracks, Training Grounds, Grand Marketplace, Gladiator Arena, Workers' Lodge |
 
 ## Feedback
 

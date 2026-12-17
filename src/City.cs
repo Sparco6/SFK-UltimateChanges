@@ -6,6 +6,105 @@ using System;
 using System.Collections.Generic;
 
 internal static partial class CampaignRules {
+        // Source tile followed by steps in the game's N,E,S,W order. IDs persist in RaceData.
+    internal static readonly string[] HumanBranches={
+        "1100,0,-2,-12,S",
+        "1150,0,-3,-22,W",
+        "1250,0,8,-15,N",
+        "1300,1,6,-15,SSW",
+        "1400,1,7,-17,SS",
+        "1500,0,5,-17,S",
+        "1600,0,6,-17,S",
+        "1700,1,-47,-24,W",
+        "1800,0,-46,-25,N",
+        "1900,0,-45,-25,N"
+    };
+    static bool CastlePlotOccupied(){
+        var gm=GameDataManager.Instance;
+        if(gm==null)return false;
+        var data=HarmonyLib.AccessTools.Field(typeof(GameDataManager),"m_GameData").GetValue(gm) as GameData;
+        return data!=null&&data.buildings!=null&&data.buildings.Exists(b=>b.position==new Vector2(2,-16));
+    }
+    static Vector2 PlotShift(Vector2 point){
+        if(point==new Vector2(7,-17))return new Vector2(.125f,.4375f);
+        if(point==new Vector2(7,-19))return new Vector2(.125f,-.0625f);
+        if(point==new Vector2(-48,-24))return new Vector2(-.3125f,-.25f);
+        return Vector2.zero;
+    }
+    static void ShiftSlot(GameObject slot,Vector2 point){
+        Vector2 delta=PlotShift(point);
+        if(delta==Vector2.zero)return;
+        var body=slot.GetComponent<SpriteRenderer>();
+        if(body==null||body.sprite==null)return;
+        var sprite=body.sprite;
+        // Preserve the atlas UVs, packing and mesh. Shift only the displayed sprite.
+        var child=new GameObject("UC plot surface");
+        child.transform.SetParent(slot.transform,false);
+        child.transform.position+=(Vector3)delta;
+        var surface=child.AddComponent<SpriteRenderer>();
+        surface.sprite=sprite;surface.sharedMaterial=body.sharedMaterial;
+        surface.sortingLayerID=body.sortingLayerID;surface.sortingOrder=body.sortingOrder;
+        surface.color=body.color;surface.flipX=body.flipX;surface.flipY=body.flipY;
+        body.enabled=false;
+        var hit=slot.GetComponent<BoxCollider2D>();
+        if(hit!=null)hit.offset+=delta;
+    }
+    static void ShiftBuiltPlot(BuildingCity __result){
+        if(__result==null||RaceManager.Instance==null||RaceManager.Instance.GetRace()!=Races.Human)return;
+        Vector2 point=__result.transform.position;
+        Vector2 delta=PlotShift(point);
+        if(delta==Vector2.zero)return;
+        var body=__result.GetSpriteRenderer();
+        if(body==null||body.transform==__result.transform||!body.transform.IsChildOf(__result.transform))return;
+        body.transform.position+=(Vector3)delta;
+        var hit=__result.GetComponent<BoxCollider2D>();
+        if(hit!=null)hit.offset+=delta;
+    }
+    static void ExtendHumanRoads(RoadBuilder __instance,ref Road[] ___roadCollection){
+        var race=RaceManager.Instance;
+        if(race==null||race.GetRace()!=Races.Human||___roadCollection==null||__instance!=RoadBuilder.Instance)return;
+        var added=new List<GameObject>();
+        try{
+            var all=new List<Road>(___roadCollection);
+            if(all.Exists(r=>r!=null&&r.Id=="UC4Human1100"))return;
+            var model=all.Find(r=>r!=null&&r.city&&r.requiredGlory==1000);
+            if(model==null)return;
+            var root=race.GetBuildingButtons();
+            var big=race.GetBuildingButton(new Vector2(7,-17));
+            var small=race.GetBuildingButton(new Vector2(5,-16));
+            if(big==null||small==null)return;
+            foreach(string line in HumanBranches){
+                var data=(line.StartsWith("1250,")&&CastlePlotOccupied()?"1250,1,2,-15,S":line).Split(',');
+                int glory=int.Parse(data[0]);
+                var pos=new Vector2(int.Parse(data[2]),int.Parse(data[3]));
+                var id="UC4Human"+data[0];
+                var go=new GameObject(id);added.Add(go);
+                go.SetActive(false);go.transform.SetParent(model.transform.parent,false);
+                go.transform.localPosition=pos;
+                var road=go.AddComponent<Road>();
+                road.Id=id;road.city=true;road.requiredGlory=glory;
+                road.cost=model.cost;road.distance=model.distance;
+                road.parts=new List<PositionDirection>();
+                road.gameObjectsToEnable=new List<GameObject>();
+                road.gameObjectsToDisable=new List<GameObject>();
+                foreach(char step in data[4]){
+                    int dir="NESW".IndexOf(step);
+                    road.parts.Add(new PositionDirection{Position=pos,Direction=dir});
+                    pos+=dir==0?Vector2.up:dir==1?Vector2.right:dir==2?Vector2.down:Vector2.left;
+                }
+                if(race.GetBuildingButton(pos)!=null)throw new Exception("Plot occupied "+id);
+                var template=data[1]=="1"?big:small;
+                var slot=UnityEngine.Object.Instantiate(template.gameObject,new Vector3(pos.x,pos.y,template.position.z),template.rotation,root);
+                added.Add(slot);slot.SetActive(false);slot.name=id+"Plot";ShiftSlot(slot,pos);
+                all.Add(road);
+                go.SetActive(true);
+            }
+            ___roadCollection=all.ToArray();
+        }catch(Exception e){
+            foreach(var go in added)if(go!=null){go.SetActive(false);UnityEngine.Object.Destroy(go);}
+            UltimateChanges.Self.Report("Human roads: "+e);
+        }
+    }
     internal static UIOverlayBuildingSelection selection;
     internal static BuildingCity foundation;
     internal static Vector2 site;
@@ -13,7 +112,7 @@ internal static partial class CampaignRules {
     internal static bool bigPlot;
     internal static ResourceType FacilityIncome(int k){
         switch(k){
-            case 1:case 2:case 16:case 21:return ResourceType.Happiness;
+            case 1:case 2:case 16:case 21:case 22:return ResourceType.Happiness;
             case 4:case 7:case 8:case 15:case 17:case 19:return ResourceType.Faith;
             case 3:case 5:case 6:case 18:case 20:return ResourceType.Coins;
             default:return ResourceType.None;
@@ -48,10 +147,11 @@ internal static partial class CampaignRules {
     }
     static void MorningIncome(){
         if(!CustomRun||Run==null||CityManager.Instance==null)return;
+        ScholarMorning();
         foreach(var b in CityManager.Instance.GetBuildings())if(b!=null&&b is BuildingDecoration)BindIncome(b,District(b));
     }
     static void GrandSize(BuildingCity __instance,ref BuildingSize __result){
-        if(__instance is BuildingDecoration&&__instance.gameObject.scene.IsValid()&&District(__instance)>=15)__result=BuildingSize.Big;
+        if(__instance is BuildingDecoration&&__instance.gameObject.scene.IsValid()&&FitsPlot(District(__instance),true))__result=BuildingSize.Big;
     }
     static void PlotOpened(UIOverlayBuildingSelection __instance,Vector3 __0,BuildingSize __1){
         siteVersion++;selection=null;foundation=null;
@@ -104,7 +204,7 @@ internal static partial class CampaignRules {
     }
     internal static BuildingCategory GrandCategory(int k){
         switch(k){
-            case 16:return BuildingCategory.Production;
+            case 16:case 22:return BuildingCategory.Production;
             case 18:case 20:return BuildingCategory.Processing;
             case 15:case 19:return BuildingCategory.Special;
             case 17:case 21:return BuildingCategory.Buff;
@@ -113,6 +213,10 @@ internal static partial class CampaignRules {
     }
     internal static ResourceAmount[] GrandPrice(int k,float factor){
         if(factor==0)return new ResourceAmount[0];
+        if(k==22){
+            int each=Scaled(5,factor);
+            return new[]{new ResourceAmount(ResourceType.Wood,each),new ResourceAmount(ResourceType.Stone,each),new ResourceAmount(ResourceType.Board,each),new ResourceAmount(ResourceType.Gold,each),new ResourceAmount(ResourceType.Ingot,each)};
+        }
         ResourceType first=ResourceType.Stone,second=ResourceType.Ingot;
         int n,m;
         switch(k){
@@ -170,7 +274,7 @@ internal static partial class CampaignRules {
             return b;
         }catch{
             if(b==null){
-                if(price>0)manager.SetCoins(manager.GetCoins()+price);
+                if(price>0)CampaignRules.Credit(price);
                 while(paid>0){var c=bill[--paid];manager.AddResource(c.type,c.amount);}
             }
             throw;
@@ -181,8 +285,8 @@ internal static partial class CampaignRules {
 public partial class UltimateChangesCanvas {
 
 
-    readonly Sprite[] models=new Sprite[22],houses=new Sprite[22],originals=new Sprite[22];
-    readonly SpriteRenderer[] plots=new SpriteRenderer[22];
+    readonly Sprite[] models=new Sprite[23],houses=new Sprite[23],originals=new Sprite[23];
+    readonly SpriteRenderer[] plots=new SpriteRenderer[23];
     // One 24 x 28 design per plot. Shared texture for world and build list.
     const string houseKeys="kdbwhsmlprRoyauUvVtTcgGW";
     static readonly int[] houseColors={0x211724,0x402937,0x764132,0xb47141,0xe5a060,0x61566b,0x908494,0xc7b9a5,0xf5dbad,0x932439,0xe44639,0xff842b,0xffdf54,0x363056,0x385489,0x5b8bc7,0x723a87,0xb964ad,0x156266,0x30baa6,0x89fff0,0x87ee65,0x388443,0xfff2d6};
@@ -460,14 +564,14 @@ public partial class UltimateChangesCanvas {
         }
     }
     internal static string[] FacilityHints(bool cs){
-        return cs?new[]{"","Zajetí +10 %. Vyrábí návnady.","Každé ráno +2 zkušenosti.","Vylepšuje útok armády.","Přidá útokům element.","Vyrábí prkna ze dřeva.","Vyrábí katalyzátory evoluce.","Zvyšuje zdraví armády.","Oživuje poražená monstra.","2 pšenice = 1 mouka","1 mouka = 1 chléb","1 maso = 1 jídlo","3 pšenice = 1 pivo","4 kameny = 1 zlato","2 zlata = 1 ingot","Výzkum a sesílání kouzel.","Denní nákup a prodej surovin.","Léčení, požehnání a oživení.","Vklady, úroky a půjčky.","Silnější vlna za odměnu.","Ekonomika, vojsko a magie.","Jeden souboj za den."}:
-            new[]{"","+10% capture chance. Craft bait.","Train units for 2 XP each dawn.","Improve army damage.","Infuse attacks with an element.","Turn wood into boards.","Make evolution catalysts.","Research army health upgrades.","Raise fallen monsters.","2 wheat = 1 flour","1 flour = 1 bread","1 meat = 1 meal","3 wheat = 1 beer","4 stone = 1 gold ore","2 gold ore = 1 ingot","Research and cast spells.","Trade goods at daily prices.","Heal, bless and revive.","Deposits, interest and loans.","Challenge a stronger wave.","Economy, army and magic.","One duel per day."};
+        return cs?new[]{"","Zajetí +10 %. Vyrábí návnady.","Každé ráno +2 zkušenosti.","Údery omračují nepřátele.","Přidá útokům element.","Vyrábí prkna ze dřeva.","Vyrábí katalyzátory evoluce.","Zásahy léčí zraněné.","Oživuje poražená monstra.","2 pšenice = 1 mouka","1 mouka = 1 chléb","1 maso = 1 jídlo","3 pšenice = 1 pivo","4 kameny = 1 zlato","2 zlata = 1 ingot","Výzkum a sesílání kouzel.","Denní nákup a prodej surovin.","Léčení, požehnání a oživení.","Vklady, úroky a půjčky.","Silnější vlna za odměnu.","Ekonomika, vojsko a magie.","Jeden souboj za den.","+3 dělníci za úroveň.","Med ráno +1 jídlo a nálada","3 cihly za náhodný předmět","Nové bonusy jednou denně","Element na vybavení"}:
+            new[]{"","+10% capture chance. Craft bait.","Train units for 2 XP each dawn.","Stun enemies on hit.","Infuse attacks with an element.","Turn wood into boards.","Make evolution catalysts.","Heal allies on hit.","Raise fallen monsters.","2 wheat = 1 flour","1 flour = 1 bread","1 meat = 1 meal","3 wheat = 1 beer","4 stone = 1 gold ore","2 gold ore = 1 ingot","Research and cast spells.","Trade goods at daily prices.","Heal, bless and revive.","Deposits, interest and loans.","Challenge a stronger wave.","Economy, army and magic.","One duel per day.","+3 workers per level.","Honey at dawn +1 food and mood","3 ingots for random gear","Reroll bonuses once a day","Enchant equipped gear"};
     }
-    readonly Sprite[] grandListIcons=new Sprite[22];
+    readonly Sprite[] grandListIcons=new Sprite[23];
     Sprite GrandListIcon(int k){
         if(grandListIcons[k]!=null)return grandListIcons[k];
         var source=Monument(k,1,4,16);
-        string[] rows=grandPixels[k-15].Split('/');
+        string[] rows=(k==22?lodgePixels[0]:grandPixels[k-15]).Split('/');
         int left=40,right=0,top=40,bottom=0;
         for(int y=0;y<40;y++)for(int x=0;x<40;x++){
             if(rows[y][x]=='.')continue;
@@ -490,7 +594,7 @@ public partial class UltimateChangesCanvas {
         var names=FacilityNames(cs);
         var hints=FacilityHints(cs);
         bool big=CampaignRules.bigPlot;
-        for(int i=big?15:1;i<=(big?21:8);i++){
+        for(int i=big?15:1;i<=(big?22:8);i++){
             int k=i;
             if(CampaignRules.Built(k))continue;
             if(big)parent=(Transform)HarmonyLib.AccessTools.Method(type,"GetParent").Invoke(s,new object[]{CampaignRules.GrandCategory(k),s.transform});
@@ -505,7 +609,7 @@ public partial class UltimateChangesCanvas {
                 icon.sprite=big?GrandListIcon(k):House(k,16);icon.preserveAspect=true;
                 icon.rectTransform.sizeDelta=big?new Vector2(48,48):new Vector2(32,37);
                 row.SetActive(true);
-                if(bill.Length>0)costs.Invoke(s,new object[]{bill,row,false});
+                if(k==22&&bill.Length>0)DrawLodgeBill(desc,bill);else if(bill.Length>0)costs.Invoke(s,new object[]{bill,row,false});
                 var btn=row.GetComponent<UnityEngine.UI.Button>();
                 btn.interactable=!night&&CampaignRules.Affordable(bill);
                 if(!btn.interactable)row.GetComponent<CanvasGroup>().alpha=.7f;
@@ -516,15 +620,52 @@ public partial class UltimateChangesCanvas {
             }catch{row.SetActive(false);Destroy(row);throw;}
         }
     }
+    static void DrawLodgeBill(TMPro.TextMeshProUGUI label,ResourceAmount[] bill){
+        var group=label.transform.parent.Find("Cost");
+        var template=group.GetChild(0);
+        // Keep the five prices together in the description area.
+        var strip=new GameObject("Materials",typeof(RectTransform),typeof(UnityEngine.UI.HorizontalLayoutGroup));
+        var rect=(RectTransform)strip.transform;
+        rect.SetParent(label.transform,false);
+        rect.anchorMin=new Vector2(0,0);rect.anchorMax=new Vector2(1,0);rect.pivot=Vector2.zero;
+        rect.sizeDelta=new Vector2(0,22);rect.anchoredPosition=Vector2.zero;
+        var layout=strip.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+        layout.childControlWidth=layout.childControlHeight=true;
+        layout.childForceExpandWidth=layout.childForceExpandHeight=true;
+        foreach(var entry in bill)UnityEngine.Object.Instantiate(template,rect);
+        UIManager.DrawCosts(rect,bill);
+        group.gameObject.SetActive(false);
+        label.alignment=TMPro.TextAlignmentOptions.TopLeft;
+        label.text=label.text.TrimEnd()+"\n\u00a0";
+    }
     sealed class FacilityAction:UIBuildingOverlayElement {
         internal string title,description;
+        internal bool info,storage;
+        GameObject StoragePanel(Building building){
+            var row=UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/OverlayElementUpgrade"),GetOverlaySelection());
+            var panel=row.transform.Find("Upgrade");
+            row.transform.Find("DidUpgrade").gameObject.SetActive(false);
+            panel.gameObject.SetActive(true);
+            panel.Find("Message").gameObject.SetActive(false);
+            panel.Find("Title").GetComponent<TMPro.TMP_Text>().text=title;
+            panel.Find("Description").GetComponent<TMPro.TMP_Text>().text=description;
+            var price=panel.Find("Costs");
+            price.gameObject.SetActive(costs.Length!=0);
+            if(costs.Length!=0)UIManager.DrawCosts(price,costs);
+            button=panel.Find("Container/Button").GetComponent<UnityEngine.UI.Button>();
+            button.interactable=action!=null;
+            button.onClick.AddListener(delegate{Select(building);});
+            row.SetActive(true);
+            return null;
+        }
         internal Action action;
         internal ResourceAmount[] costs;
         internal Sprite icon;
         TMPro.TextMeshProUGUI label;
         UnityEngine.UI.Button button;
-        public override bool IsButton(){return true;}
+        public override bool IsButton(){return !storage;}
         public override GameObject Draw(Building b){
+            if(storage)return StoragePanel(b);
             var row=UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/SelectionButton"),GetOverlaySelection());
             row.transform.Find("TextName").GetComponent<TMPro.TextMeshProUGUI>().text=title;
             label=row.transform.Find("TextDescription").GetComponent<TMPro.TextMeshProUGUI>();
@@ -532,10 +673,13 @@ public partial class UltimateChangesCanvas {
             var image=row.transform.Find("Image").GetComponent<UnityEngine.UI.Image>();
             image.sprite=icon;image.preserveAspect=true;
             row.SetActive(true);
-            if(costs.Length>0)UIManager.DrawCosts(row.transform.Find("Cost"),costs);
+            if(costs.Length==5)DrawLodgeBill(label,costs);else if(costs.Length>0)UIManager.DrawCosts(row.transform.Find("Cost"),costs);
             button=row.GetComponent<UnityEngine.UI.Button>();
             button.interactable=action!=null;
-            if(action==null)row.GetComponent<CanvasGroup>().alpha=.6f;
+            if(info){
+                var colors=button.colors;colors.disabledColor=colors.normalColor;button.colors=colors;
+                row.GetComponent<CanvasGroup>().alpha=1f;
+            }else if(action==null)row.GetComponent<CanvasGroup>().alpha=.6f;
             return row;
         }
         public override void Select(Building b){
@@ -575,7 +719,23 @@ public partial class UltimateChangesCanvas {
         internal List<UIBuildingOverlayElement> Extend(){
             var result=new List<UIBuildingOverlayElement>(host);
             int k=CampaignRules.District(building);
-            if(building is BuildingCastle)Add(T("Kingdom","Království"),T("Manage the city","Správa města"),Town);
+            var castle=building as BuildingCastle;
+            if(castle!=null){
+                var state=CampaignRules.Run;
+                if(state!=null&&castle.GetUpgradeAmount()==3&&state.CastleStorageTier<2){
+                    int tier=state.CastleStorageTier;
+                    bool free=CampaignRules.Current.HasMode("Sandbox");
+                    int cost=free?0:CampaignRules.CastlePrice(tier);
+                    Action order=delegate{Done(delegate{CampaignRules.UpgradeCastleStorage(castle,state,tier,free);});};
+                    bool night=DaytimeManager.Instance.IsNight();
+                    Add(T("Castle storage","Hradní sklad"),(tier==0?"32 → 64":"64 → 128")+(night?T(" · Daylight only"," · Pouze ve dne"):""),night?null:order,ResourceType.Ingot,cost);
+                    var panel=(FacilityAction)rows[rows.Count-1];panel.storage=true;
+                    rows.Clear();
+                    int index=result.FindIndex(x=>x is UIBuildingOverlayElementUpgrade);
+                    if(index<0)result.Add(panel);else result[index]=panel;
+                }
+                Add(T("Kingdom","Království"),T("Manage the city","Správa města"),Town);
+            }
             if(k>0)Add(FacilityNames(cs)[k],T("Open annex","Otevřít přístavbu"),delegate{Main(false);});
             else {
                 bool night=DaytimeManager.Instance.IsNight();
@@ -590,14 +750,14 @@ public partial class UltimateChangesCanvas {
         void Done(Action perform){perform();OverlayManager.Instance.Confirm();}
         void Annex(int start){
             title=T("Annexes","Přístavby");
-            for(int i=start;i<Math.Min(start+3,15);i++){
-                int k=i;
+            for(int i=start;i<Math.Min(start+3,19);i++){
+                int k=i>=15?i+8:i;
                 bool taken=CampaignRules.Built(k);
                 Add(FacilityNames(cs)[k],taken?T("Already built","Už stojí"):FacilityHints(cs)[k],taken?null:(Action)delegate{
                     Done(delegate{CampaignRules.Construct(building,k);});
                 },ResourceType.Coins,CampaignRules.AnnexCost(building,k),UltimateChanges.Self.canvasDriver.Wing(k));
             }
-            Add(T("More","Další"),start==9?"1 / 2":"2 / 2",delegate{Annex(start==9?12:9);});
+            Add(T("More","Další"),((start-9)/3+1)+" / 4",delegate{Annex(start==18?9:start+3);});
             if(CampaignRules.Removable(building))Add(T("Demolish","Zbourat"),building.GetTitle(),delegate{
                 Add(T("Confirm","Potvrdit"),building.GetTitle(),delegate{OverlayManager.Instance.Confirm();CampaignRules.Demolish(building);});
                 ReturnTo(Host);Show();
@@ -611,17 +771,7 @@ public partial class UltimateChangesCanvas {
             else if(ActiveCards().Count>0)Add(T("Run bonuses","Bonusy výpravy"),T("View totals","Zobrazit součty"),delegate{Totals(0,Town);});
             bool day=!DaytimeManager.Instance.IsNight();
             Add(T("Recruitment","Nábor"),T("Workers and carriers","Dělníci a přepravci"),day?(Action)Workers:null);
-            var castle=building as BuildingCastle;
             var state=CampaignRules.Run;
-            if(castle!=null&&state!=null&&castle.GetUpgradeAmount()==3){
-                int tier=state.CastleStorageTier;
-                bool free=CampaignRules.Current.HasMode("Sandbox");
-                int cost=free?0:CampaignRules.CastlePrice(tier);
-                string hint=tier==2?T("128 · Maximum","128 · Maximum"):!day?T("Daylight only","Pouze ve dne"):tier==0?"32 → 64":"64 → 128";
-                Action buy=null;
-                if(day&&tier<2)buy=delegate{Done(delegate{CampaignRules.UpgradeCastleStorage(castle,state,tier,free);});};
-                Add(T("Castle storage","Hradní sklad"),hint,buy,ResourceType.Ingot,cost);
-            }
             Add(T("Royal court","Královský dvůr"),T("Decrees, trips, treasury","Výnosy, výpravy, pokladnice"),day?(Action)Court:null);
             Add(T("Equipment","Výbava"),T("Manage items","Správa předmětů"),day?(Action)delegate{Equipment(0,0);}:null);
             ReturnTo(Host);Show();
@@ -777,7 +927,7 @@ public partial class UltimateChangesCanvas {
         void Add(string name,string hint,Action run,ResourceType type=ResourceType.None,int amount=0,Sprite picture=null,bool preview=false){
             var cost=type==ResourceType.None||amount==0?new ResourceAmount[0]:new[]{new ResourceAmount(type,amount)};
             if(!preview&&cost.Length>0&&(type==ResourceType.Coins?ResourceManager.Instance.GetCoins():ResourceManager.Instance.GetResourceAvailableAmount(type,true))<amount)run=null;
-            rows.Add(new FacilityAction{title=name,description=hint,icon=picture==null?icon:picture,action=run,costs=cost});
+            rows.Add(new FacilityAction{title=name,description=hint,icon=picture==null?icon:picture,action=run,costs=cost,info=preview});
         }
         void Show(bool first=false){
             var m=OverlayManager.Instance;
@@ -788,7 +938,7 @@ public partial class UltimateChangesCanvas {
         }
         List<int> ActiveCards(){
             var ids=new List<int>();
-            for(int i=0;i<6;i++)if(CampaignRules.Cards(i)>0)ids.Add(i);
+            for(int i=0;i<8;i++)if(CampaignRules.Cards(i)>0)ids.Add(i);
             return ids;
         }
         void Totals(int start,Action back){
@@ -797,9 +947,9 @@ public partial class UltimateChangesCanvas {
             var labels=RewardLabels();
             for(int i=start;i<Math.Min(start+3,ids.Count);i++){
                 int id=ids[i],count=CampaignRules.Cards(id);
-                Add(labels[id],T("Picks ","Karty ")+count+" / +"+CampaignRules.RewardPercent(id,count)+" %",null,ResourceType.None,0,rewardIcon(id));
+                Add(labels[id],T("Picks ","Karty ")+count+(id>=6?T(" · Claimed"," · Získáno"):" / +"+CampaignRules.RewardPercent(id,count)+" %"),null,ResourceType.None,0,rewardIcon(id));
             }
-            if(ids.Count>3)Add(T("More","Další"),start==0?"1 / 2":"2 / 2",delegate{Totals(start==0?3:0,back);});
+            if(ids.Count>3)Add(T("More","Další"),(1+start/3)+" / "+((ids.Count+2)/3),delegate{Totals(start+3<ids.Count?start+3:0,back);});
             Add(T("Back","Zpět"),T("Return","Vrátit se"),back);
             Show();
         }
@@ -810,13 +960,56 @@ public partial class UltimateChangesCanvas {
             var labels=RewardLabels();
             foreach(int id in offer.cards){
                 int card=id;
-                Add(labels[id],T("New total +","Nově celkem +")+CampaignRules.RewardPercent(card,1L+CampaignRules.Cards(card))+" %",delegate{
+                Add(labels[id],card==6?T("Gain an unlocked relic","Získáš odemčenou relikvii"):card==7?T("Appears by the castle","Objeví se u hradu"):T("New total +","Nově celkem +")+CampaignRules.RewardPercent(card,1L+CampaignRules.Cards(card))+" %",delegate{
                     offer.Choose(card);
                     OverlayManager.Instance.Confirm();
                 },ResourceType.None,0,rewardIcon(card));
             }
+            if(offer.CanRewrite())Add(T("Reroll","Přelosovat"),T("Once a day","Jednou denně"),delegate{offer.Rewrite();Rewards(false);});
             if(ActiveCards().Count>0)Add(T("Run bonuses","Bonusy výpravy"),T("View totals","Zobrazit součty"),delegate{Totals(0,delegate{Rewards(false);});});
             if(!first&&host!=null)ReturnTo(Town);Show(first);
+        }
+        internal static string SkillName(string path,bool cz){
+            switch(path){
+                case "Sniper":return cz?"Značka":"Spotter";
+                case "Frost Mage":return cz?"Střepiny":"Shards";
+                case "Paladin":return cz?"Záře":"Radiance";
+                case "Guardian":return cz?"Krytí":"Guard";
+                case "Berserker":return cz?"Vzpruha":"Rally";
+                case "Ranger":return cz?"Jed":"Venom";
+                case "Elementalist":return cz?"Žár":"Embers";
+                case "Pyromancer":return cz?"Zapálení":"Ignite";
+                case "Storm Mage":return cz?"Výboj":"Shock";
+                case "Assassin":return cz?"Stín":"Shadow";
+                case "Beastmaster":return cz?"Smečka":"Pack";
+                case "Engineer":return cz?"Věž":"Turret";
+                case "Necromancer":return cz?"Oživení":"Raise spirit";
+                case "Blood Mage":return cz?"Oběť":"Blood pact";
+                case "Druid":return cz?"Hájek":"Grove";
+                case "Summoner":return cz?"Duch":"Spirit";
+                default:return path;
+            }
+        }
+        internal static string SkillPreview(string path,bool cz){
+            switch(path){
+                case "Sniper":return cz?"Značka na 3 s. Další zásah jiného spojence má +35 % poškození.":"Marks for 3s. Another ally's next hit deals +35% damage.";
+                case "Frost Mage":return cz?"Mráz 20 % mimo bossy. Zásah do zmrzlého cíle vyšle střepy za 55 % jednou za 2 s.":"20% freeze except bosses. Frozen hits splash 55% damage once per target every 2s.";
+                case "Paladin":return cz?"Světelný útok má 25% šanci způsobit záři.":"Light attacks have a 25% chance to inflict Radiance.";
+                case "Guardian":return cz?"Kryje až 25 % přímé rány spojenci poblíž. Každý 3. zásah mimo bossy omráčí.":"Takes up to 25% of nearby allies' direct hits. Stuns on every third non-boss hit.";
+                case "Berserker":return cz?"Zásah léčí 8 % max. HP, nejvýš do poloviny zdraví.":"Hits heal 8% of max HP, up to half health.";
+                case "Ranger":return cz?"Střela navíc. Každý 4. zásah otráví cíl.":"One extra shot. Every fourth hit poisons the target.";
+                case "Elementalist":return cz?"Oheň. Plocha +35 %, trvání efektů +25 %.":"Fire attacks. +35% area and +25% effect duration.";
+                case "Pyromancer":return cz?"Oheň. 45% šance zapálit cíl. Plocha +20 %.":"Fire attacks have a 45% burn chance. +20% area.";
+                case "Storm Mage":return cz?"Blesk. Zásah navíc a 30% šance na šok.":"Lightning. One extra hit and a 30% shock chance.";
+                case "Assassin":return cz?"Každých 6 s stín zasáhne cíl s nejméně HP za 150 % útoku.":"Every 6s a shadow hits the foe with the least HP for 150% damage.";
+                case "Beastmaster":return cz?"Blízká najatá monstra dávají o 25 % vyšší poškození.":"Nearby recruited monsters deal 25% more damage.";
+                case "Engineer":return cz?"Každých 12 s postaví věž. Po dobu 8 s střílí za 50 % útoku každou sekundu.":"Every 12s builds a turret for 8s. It fires once per second for 50% damage.";
+                case "Necromancer":return cz?"Zabitím běžného nepřítele získá na 8 s jeho ducha. Nejvýš jeden najednou.":"Raises one slain regular foe as a spirit for 8s. Only one at a time.";
+                case "Blood Mage":return cz?"Za 5 % max. HP posílí zásah o 60 %. Nejvýš jednou za 2 s.":"Spends 5% max HP for a 60% stronger hit, at most once every 2s.";
+                case "Druid":return cz?"Každých 10 s vytvoří hájek. Léčí 4 % max. HP za sekundu po dobu 5 s.":"Every 10s a grove heals nearby allies for 4% max HP per second for 5s.";
+                case "Summoner":return cz?"Každých 12 s vyvolá na 9 s ducha se 40 % útoku.":"Every 12s calls a spirit for 9s. It deals 40% damage per hit.";
+                default:return "";
+            }
         }
         void PreviewTraining(List<UnitBase> units,int n,int choice){
             var u=units[n];
@@ -828,16 +1021,27 @@ public partial class UltimateChangesCanvas {
             string path=paths[choice],key=CampaignRules.TypeKey(u);
             Func<string,string> change=stat=>CampaignRules.RankChange(path,rank,key,stat).ToString("+0.#;-0.#;0")+"%";
             title=labels[choice];
-            Add(u.GetName(false),perks[choice],null,ResourceType.None,0,u.GetIcon());
-            Add(T("Health / damage","Životy / útok"),change("hp")+" / "+change("damage"),null);
-            Add(T("Range / cooldown","Dosah / prodleva"),change("range")+" / "+change("cooldown"),null);
+            string unitName=u.GetName(false);
+            if(title.Length+unitName.Length<=19)title+=" · "+unitName;
+            string effect=SkillPreview(path,cs);
+            string caption=SkillName(path,cs);
+            if(path=="Sniper"||path=="Frost Mage"){
+                bool frost=path=="Frost Mage";
+                string owner=frost?CampaignRules.Current.ShatterType:CampaignRules.Current.ScoutType;
+                caption+=" · "+(owner==key?T("Assigned","Přiřazeno"):T("Off","Vypnuto"));
+                if(owner!=key)effect+=rank==0?T(" Assign after training."," Přiřaď po výcviku."):T(" Assign in Training."," Přiřaď ve výcviku.");
+            }
+            Add(caption,effect==""?perks[choice]:effect,null,ResourceType.None,0,trainingIcon(path));
+            Add(T("Health / damage","Životy / útok"),change("hp")+" / "+change("damage"),null,ResourceType.None,0,rewardIcon(0));
+            Add(T("Range / cooldown","Dosah / prodleva"),change("range")+" / "+change("cooldown"),null,ResourceType.None,0,rewardIcon(3));
+            foreach(var row in rows)if(row is FacilityAction)((FacilityAction)row).info=true;
             var order=CampaignRules.TrainingOrder(u,path);
             bool affordable=ResourceManager.Instance.GetCoins()>=price;
-            Add(T("Confirm rank ","Potvrdit hodnost ")+(rank+1),!affordable?T("Not enough coins","Chybí mince"):rank==0?T("Locks this path","Trvalá volba"):labels[choice],delegate{
+            Add(T("Confirm rank ","Potvrdit hodnost ")+(rank+1),!affordable?T("Not enough coins","Chybí mince"):rank==0?T("Locks this path","Trvalá volba"):unitName,delegate{
                 order();
                 OverlayManager.Instance.Confirm();
-            },ResourceType.Coins,price,trainingIcon(path));
-            Add(T("Back","Zpět"),T("Training","Výcvik"),delegate{Train(units,n,choice/2*2);});
+            },ResourceType.Coins,price,u.GetIcon());
+            Add(T("Back","Zpět"),unitName,delegate{Train(units,n,choice/2*2);});
             Show();
         }
         void Train(System.Collections.Generic.List<UnitBase> units,int n,int start=0){
@@ -855,7 +1059,7 @@ public partial class UltimateChangesCanvas {
                 if(rank>0&&path!=v.Path)continue;
                 string issue=CampaignRules.TrainingIssue(u,path,cs);
                 int choice=i;
-                Add(labels[i],issue??(T("Preview rank ","Náhled hodnosti ")+(rank+1)),issue==null?(Action)delegate{PreviewTraining(units,n,choice);}:null,ResourceType.None,0,trainingIcon(path));
+                Add(labels[i],issue??(SkillName(path,cs)+" · "+T("Rank ","Hodnost ")+(rank+1)),issue==null?(Action)delegate{PreviewTraining(units,n,choice);}:null,ResourceType.None,0,trainingIcon(path));
             }
             if(rank==0)Add(T("More paths","Další směry"),(1+start/2)+" / "+((paths.Length+1)/2),delegate{Train(units,n,start+2>=paths.Length?0:start+2);});
             if(active>0&&CampaignRules.BeatLength(v.Path)>0){
@@ -893,24 +1097,51 @@ public partial class UltimateChangesCanvas {
             Add(T("More","Další"),(start/3+1)+" / 5",delegate{Skies(start+3>=13?0:start+3);});
             Back();Show();
         }
+        void Jewels(int page,bool night){
+            bool free=CampaignRules.Current.HasMode("Sandbox");
+            bool ready=!night&&(free||ResourceManager.Instance.GetResourceAvailableAmount(ResourceType.Ingot,true)>=(kind==24?3:2));
+            if(kind==24){
+                Add(T("Craft item","Vyrobit předmět"),T("At the castle","U hradu"),!ready?null:(Action)delegate{Done(delegate{CampaignRules.Jewel(building,null,0,null);});},ResourceType.Ingot,free?0:3);
+                return;
+            }
+            Add(T("One rune per unit","Jedna runa na jednotku"),T("Every third hit","Každý třetí zásah"),null,ResourceType.None,0,null,true);
+            int count=0;
+            foreach(var unit in UnitManager.Instance.GetAllUnits()){
+                if(unit==null||unit.IsDead()||unit.IsAway()||!unit.CanEquipItem())continue;
+                var u=unit;var gear=u.GetItems();
+                for(int j=0;j<gear.Count;j++){
+                    int slot=j;string id=gear[j];if(string.IsNullOrEmpty(id))continue;
+                    var item=AddressablesManager.Instance.GetItem(id);
+                    if(item==null)continue;
+                    int pos=count++;if(pos<page||pos>=page+3)continue;
+                    var v=CampaignRules.Record(u);
+                    string effect=v!=null&&v.Rune>0&&v.RuneSlot==slot&&v.RuneItem==id?(cs?new[]{"","Oheň","Led","Blesk","Jed"}:new[]{"","Fire","Ice","Shock","Poison"})[v.Rune]:T("Random","Náhodný");
+                    Add(item.GetTitle(),u.GetName(false)+" · "+effect,!ready?null:(Action)delegate{CampaignRules.Jewel(building,u,slot,id);Main(false);},ResourceType.Ingot,free?0:2,item.GetIcon());
+                }
+            }
+            if(count==0)Add(title,T("Equip an item first","Nejdřív nasaď předmět"),null);
+            if(count>3)Add(T("More","Další"),(page/3+1)+" / "+((count+2)/3),delegate{Jewels(page+3<count?page+3:0,DaytimeManager.Instance.IsNight());Back();Show();});
+        }
         void Back(){Add(T("Back","Zpět"),title,delegate{Main(false);});}
         internal void Main(bool first){
             kind=CampaignRules.District(building);if(kind<=0)return;
             title=FacilityNames(cs)[kind];
             var r=CampaignRules.Run;
-            if(kind>=15){GrandMenu(first);return;}
+            if(CampaignRules.FitsPlot(kind,true)){GrandMenu(first);return;}
             bool night=DaytimeManager.Instance.IsNight();
-            string[] actions=cs?new[]{"","Vyrobit návnadu","Výcvik vojska","Vylepšit výzbroj","","Vyrobit prkno","Vyrobit katalyzátor","Výzkum zdraví","Oživit monstrum"}:
-                new[]{"","Craft bait","Drill army","Improve equipment","","Make a board","Make catalyst","Research health","Raise monster"};
-            string[] hints=cs?new[]{"","Dnes +15 % k zajetí","+4 zkušenosti pro vojsko","+4 % útok  "+r.Forge+"/10","Dnes 25 % šance na efekt","+1 prkno","Zásoba "+r.Catalysts,"+5 % zdraví  "+r.Research+"/10","Ostatky "+r.Remains+"/3"}:
-                new[]{"","+15% capture today","+4 XP for the army","+4% damage  "+r.Forge+"/10","25% status chance today","+1 board","In stock "+r.Catalysts,"+5% health  "+r.Research+"/10","Remains "+r.Remains+"/3"};
-            for(int i=1;i<=(kind==4?3:1);i++){
+            string[] actions=cs?new[]{"","Vyrobit návnadu","Výcvik vojska","Drtivé údery","","Vyrobit prkno","Vyrobit katalyzátor","Polní medicína","Oživit monstrum"}:
+                new[]{"","Craft bait","Drill army","Concussive hits","","Make a board","Make catalyst","Field medicine","Raise monster"};
+            string[] hints=cs?new[]{"","Dnes +15 % k zajetí","+4 zkušenosti pro vojsko",CampaignRules.WorkHint(r.Forge,true,true),"Dnes 25 % šance na efekt","+1 prkno","Zásoba "+r.Catalysts,CampaignRules.WorkHint(r.Research,false,true),"Ostatky "+r.Remains+"/3"}:
+                new[]{"","+15% capture today","+4 XP for the army",CampaignRules.WorkHint(r.Forge,true,false),"25% status chance today","+1 board","In stock "+r.Catalysts,CampaignRules.WorkHint(r.Research,false,false),"Remains "+r.Remains+"/3"};
+            if(kind==23||kind==25)Add(title,FacilityHints(cs)[kind],null);
+            if(kind==24||kind==26)Jewels(0,night);
+            if(kind<15)for(int i=1;i<=(kind==4?3:1);i++){
                 int option=i;
                 string name=kind>=9?(cs?new[]{"Umlít mouku","Upéct chléb","Vyudit maso","Uvařit pivo","Rozdrtit kámen","Vytavit ingot"}:new[]{"Mill flour","Bake bread","Smoke meat","Brew beer","Crush stone","Smelt ingot"})[kind-9]:kind==4?(cs?new[]{"","Oheň","Led","Jed"}:new[]{"","Fire","Ice","Poison"})[i]:actions[kind];
                 string reason=null;
                 if(kind==1&&CampaignRules.BaitActive)reason=T("Bait active today","Návnada je aktivní");
                 if(kind==3&&r.Forge>=10||kind==7&&r.Research>=10)reason=T("Maximum tier","Nejvyšší stupeň");
-                if(kind==6&&r.Allies.Count==0)reason=T("Recruit a monster first","Nejdřív najmi monstrum");
+                if(kind==6&&r.Allies.Count==0)reason=T("Hire a monster at the barracks","Najmi monstrum v kasárnách");
                 if(kind==8)reason=CampaignRules.RaiseIssue(r,CampaignRules.Current,CampaignRules.Model(r.Fallen)!=null,cs);
                 if(night)reason=T("Daylight only","Pouze ve dne");
                 if(reason==null&&!CampaignRules.OutputFits(kind))reason=T("Storage full or unavailable","Sklad je plný nebo chybí");
@@ -932,11 +1163,13 @@ public partial class UltimateChangesCanvas {
                 foreach(var u in UnitManager.Instance.GetAllUnits())if(u!=null&&CampaignRules.RankLimit(u)!=0&&!army.Contains(u))army.Add(u);
                 if(army.Count>0)Add(T("Specializations","Specializace"),T("Train a unit","Trénovat jednotku"),night?null:(Action)delegate{Train(army,0);});
             }
-            if(kind==1){
+            if(kind==1||kind==6){
+                bool barracks=kind==1||CampaignRules.Built(1);
                 var keys=new System.Collections.Generic.List<string>();
                 foreach(var p in r.Pens)if(p.Value.Count>0&&CampaignRules.Model(p.Value)!=null)keys.Add(p.Key);
                 keys.Sort(StringComparer.Ordinal);
-                Add(T("Recruit","Nábor"),keys.Count==0?T("No captives","Žádná zajatá monstra"):T("Species: ","Druhy: ")+keys.Count,keys.Count==0||night?null:(Action)delegate{Hire(keys,0,0);});
+                string why=!barracks?T("Build Monster Barracks","Postav kasárna monster"):night?T("Daylight only","Pouze ve dne"):keys.Count==0?T("No captives","Žádná zajatá monstra"):null;
+                Add(kind==6?T("Recruit via Barracks","Nábor z kasáren"):T("Recruit","Nábor"),why??(T("Species: ","Druhy: ")+keys.Count),why!=null?null:(Action)delegate{Hire(keys,0,0);});
             }
             if(kind==1||kind==6){
                 var allies=new System.Collections.Generic.List<UnitBase>();
@@ -1003,13 +1236,13 @@ public partial class UltimateChangesCanvas {
             title=c.Species;
             Add(element,T("Armor ","Brnění ")+extra("armor"),null,ResourceType.None,0,CampaignRules.Portrait(c,0));
             Add(T("Health / damage","Životy / útok"),extra("hp")+" / "+extra("damage"),null);
-            Add(template.GetName(false),T("Attacks, gear, XP","Útoky, výbava, XP"),null,ResourceType.None,0,template.GetIcon());
+            Add(template.GetName(false),T("Fighting style","Bojový styl"),null,ResourceType.None,0,CampaignRules.Portrait(c,0));
             var hire=CampaignRules.HireOrder(key,template);
             Action accept=hire==null?null:(Action)delegate{Done(hire);};
             string issue=DaytimeManager.Instance.IsNight()?T("Daylight only","Pouze ve dne"):
                 !UnitManager.Instance.CanAddUnit(template,false,false)?T("Check army slots","Zkontroluj vojsko"):
                 ResourceManager.Instance.GetCoins()<price?T("Not enough coins","Chybí mince"):null;
-            Add(T("Recruit","Najmout"),issue??(price==0?T("Free","Zdarma"):T("Join the army","Zařadit do vojska")),issue==null?accept:null,ResourceType.Coins,price);
+            Add(T("Recruit","Najmout"),issue??(price==0?T("Free","Zdarma"):T("Join the army","Zařadit do vojska")),issue==null?accept:null,ResourceType.Coins,price,CampaignRules.Portrait(c,0));
             Add(T("Back","Zpět"),T("Fighting styles","Bojové styly"),delegate{Hire(keys,n,page);});
             Show();
         }
@@ -1022,11 +1255,14 @@ public partial class UltimateChangesCanvas {
             }
             units.Sort((a,b)=>String.CompareOrdinal(a.GetEntityIdentifier(),b.GetEntityIdentifier()));
             Add(c.Species+" × "+c.Count,keys.Count>1?T("Next species","Další druh"):T("Choose fighting style","Výběr stylu boje"),keys.Count>1?(Action)delegate{Hire(keys,(n+1)%keys.Count,0);}:null,ResourceType.None,0,CampaignRules.Portrait(c,0));
-            if(units.Count==0)Add(T("No free slot","Chybí volné místo"),T("Check your army","Zkontroluj vojsko"),null);
+            if(units.Count==0){
+                bool full=UnitManager.Instance.GetCurrentHungryUnitsAmount()>=16&&!ResourceManager.Instance.IsEverythingFree();
+                Add(T("No available style","Žádný volný styl"),full?T("Army limit reached (16)","Limit armády (16)"):T("Styles already in use","Styly už jsou obsazené"),null);
+            }
             if(page>=units.Count)page=0;
             for(int i=page;i<Math.Min(page+3,units.Count);i++){
                 var template=units[i];
-                Add(template.GetName(false),T("Preview","Náhled"),delegate{HireOffer(keys,n,page,template);},ResourceType.None,0,template.GetIcon());
+                Add(template.GetName(false),T("Fighting style","Bojový styl"),delegate{HireOffer(keys,n,page,template);},ResourceType.None,0,CampaignRules.Portrait(c,0));
             }
             if(units.Count>3)Add(T("More styles","Další styly"),(page/3+1)+" / "+((units.Count+2)/3),delegate{Hire(keys,n,page+3);});
             Back();Show();
@@ -1113,7 +1349,7 @@ public partial class UltimateChangesCanvas {
         if(b==null||dim.activeSelf||CampaignRules.District(b)==0||OverlayManager.Instance.IsOpen())return;
         try{
         Mod.SyncLanguage();
-        var window=new FacilityWindow{rewardIcon=RewardIcon,trainingIcon=TrainingIcon,building=b,icon=CampaignRules.District(b)>=15?Monument(CampaignRules.District(b),CampaignRules.LevelOf(CampaignRules.District(b)),4,16):CampaignRules.District(b)>=9?Wing(CampaignRules.District(b)):House(CampaignRules.District(b),16),cs=UCText.Czech};
+        var window=new FacilityWindow{rewardIcon=RewardIcon,trainingIcon=TrainingIcon,building=b,icon=CampaignRules.FitsPlot(CampaignRules.District(b),true)?Monument(CampaignRules.District(b),CampaignRules.LevelOf(CampaignRules.District(b)),4,16):CampaignRules.District(b)>=9?Wing(CampaignRules.District(b)):House(CampaignRules.District(b),16),cs=UCText.Czech};
         window.Main(true);}catch(Exception e){Mod.Report("Opening building failed: "+e);}
     }
 }

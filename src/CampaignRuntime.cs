@@ -40,7 +40,12 @@ internal static partial class CampaignRules
             bindings.Remove(stat);
             bindings.Add(stat,new Binding{Owner=__instance,Target=target,Kind=kind,Key=group+"."+kind});
         };
+        // Health is constructed before Entity.Init. Preserve the existing fractions
+        // across the first stat binding without healing wounded or revived actors.
+        var health=__instance.GetHealth();
+        var before=health is Health&&health.IsAlive()?new VitalSnapshot(__instance):default(VitalSnapshot);
         bind(s.damage,"damage");bind(s.maxHealth,"hp");bind(s.maxShield,"shield");
+        before.Restore(false);
         bind(s.physicalDefense,"armor");bind(s.magicalDefense,"resist");bind(s.critChance,"crit");
         bind(s.knockbackMultiplier,"knockback");
         if(mob!=null){bind(mob.GetMonsterStats().moveSpeed,"speed");return;}
@@ -49,6 +54,19 @@ internal static partial class CampaignRules
         bind(u.cooldownMultiplier,"cooldown");bind(u.rangeMultiplier,"range");
         bind(u.areaMultiplier,"area");bind(u.durationMultiplier,"duration");
         bind(u.amount,"amount");bind(u.maxHits,"hits");
+    }
+    // DamageLibrary copies raw base values and modifiers for each attack.
+    // Share the rule binding so the copy applies the modifier exactly once.
+    static void BindAttack(DamageLibrary __instance,StatContainer __0){
+        LinkAttackStat(__0.damage,__instance.damage);
+        LinkAttackStat(__0.critChance,__instance.critChance);
+        LinkAttackStat(__0.knockbackMultiplier,__instance.knockbackMultiplier);
+    }
+    static void LinkAttackStat(Stat source,Stat copy){
+        Binding binding;
+        if(source==null||copy==null||ReferenceEquals(source,copy)||!bindings.TryGetValue(source,out binding))return;
+        bindings.Remove(copy);
+        bindings.Add(copy,binding);
     }
     static void StoreInit(Building __instance)
     {
@@ -67,7 +85,7 @@ internal static partial class CampaignRules
         }
         ModeStat(b.Owner,b.Kind,ref value);
         ApplyProgress(b.Owner,b.Kind,ref value);
-        if(b.Owner is UnitBase&&b.Kind=="damage"&&Run!=null)value*=1+.1f*Study(1)+.05f*Run.Laurels+(Run.BlessDay>0&&Run.BlessDay==CampaignDay?.15f:0);
+        if(b.Owner is UnitBase&&b.Kind=="damage"&&Run!=null)value*=1+.05f*Run.Laurels+(Run.BlessDay>0&&Run.BlessDay==CampaignDay?.15f:0);
     }
     static partial void ApplyProgress(Entity actor,string kind,ref float value);
     static int Scaled(int v,float factor)
@@ -165,7 +183,7 @@ internal static partial class CampaignRules
     }
     static void Speed(ref float __result){__result*=Current.Read("workerSpeed")*RewardFactor(4);}
     static float ProductionRate(BuildingResource owner){
-        float speed=Current.Read("production",BuildingKey(owner))*RewardFactor(5)*(1+.1f*Study(0))*(Law(Industry)?1.25f:1f);
+        float speed=Current.Read("production",BuildingKey(owner))*RewardFactor(5)*(Law(Industry)?1.25f:1f);
         return CustomRun&&Current.HasMode("Survival Economy")?speed*.65f:speed;
     }
     static void Duration(BuildingResource __instance,ref float __result)
@@ -355,7 +373,7 @@ internal static partial class CampaignRules
             actor=entity;
             var health=entity.GetHealth();
             hp=health.GetMaxHealth();shield=health.GetMaxShield();
-            hpFraction=hp>0?Mathf.Clamp01(health.GetHealthPercentageAbs()):0;
+            hpFraction=hp!=0?Mathf.Clamp01(health.GetHealthPercentageAbs()):0;
             shieldFraction=shield>0?Mathf.Clamp01(health.GetShieldPercentageAbs()):0;
         }
         internal void Restore(bool evolution){
@@ -363,7 +381,8 @@ internal static partial class CampaignRules
             var health=actor.GetHealth();
             if(health==null||!health.IsAlive())return;
             float max=health.GetMaxHealth(),barrier=health.GetMaxShield();
-            if(hp>0&&max>0&&hp!=max){
+            // Mana uses a negative maximum. The native percentage setter keeps its sign.
+            if(hp!=max&&((hp>0&&max>0)||(hp<0&&max<0))){
                 float fraction=evolution?EvolutionFraction(hp,max,hpFraction):hpFraction;
                 health.SetHealthPercentage(fraction);
                 AccessTools.Method(typeof(Health),"HealthPctChanged").Invoke(health,new object[]{fraction});
@@ -375,6 +394,7 @@ internal static partial class CampaignRules
         }
     }
     static float EvolutionFraction(float oldMax,float newMax,float fraction){
+        if(oldMax<0&&newMax<0){oldMax=-oldMax;newMax=-newMax;}
         if(fraction<=0||oldMax<=0||newMax<=oldMax)return fraction;
         return 1f-(1f-fraction)*oldMax/newMax;
     }
@@ -395,6 +415,9 @@ internal static partial class CampaignRules
     static float lastRegen;
     internal static void Tick(bool dashboard)
     {
+#if UC_STAT_CHECK
+        CheckLiveStats();
+#endif
         WaveTick(dashboard);
         TalentTick();
         if(Time.time<=lastRegen)return;
@@ -419,7 +442,11 @@ internal static partial class CampaignRules
         Action<Type,string,string,string> hook=delegate(Type type,string method,string before,string after){
             h.Patch(AccessTools.Method(type,method),prefix:Patch(before),postfix:Patch(after));
         };
+        hook(typeof(SuperFantasyKingdom.UI.UIUnitDetails),"Init",null,"BluePanel");
         ElementHooks(h);
+        h.Patch(AccessTools.Method(typeof(CityManager),"Build",new[]{typeof(BuildingCity),typeof(Vector2),typeof(bool)}),postfix:Patch("ShiftBuiltPlot"));
+        hook(typeof(RoadBuilder),"LoadRoads","ExtendHumanRoads",null);
+        hook(typeof(RoadBuilder),"AddRoadButtons","ExtendHumanRoads",null);
         WorkerRules(hook);
         hook(typeof(TaxManager),"BeforeMorningStart","MorningIncome",null);
         hook(typeof(BuildingCity),"GetBuildingSize",null,"GrandSize");
@@ -434,8 +461,10 @@ internal static partial class CampaignRules
         hook(typeof(SuperFantasyKingdom.TitleScreen.TitleScreenHeroSelectionManager),"CheckCurseButtons",null,"AttachRunSelector");
         hook(typeof(SuperFantasyKingdom.UI.UIOverlayGameOver),"Generate",null,"FinalReport");
         hook(typeof(Entity),"Init",null,"Register");
+        h.Patch(AccessTools.Constructor(typeof(DamageLibrary),new[]{typeof(StatContainer),typeof(Entity)}),postfix:Patch("BindAttack"));
         hook(typeof(Entity),"GetName",null,"AllyName");
         hook(typeof(Entity),"GetIcon",null,"AllyIcon");
+        hook(typeof(UnitBase),"GetIdleSprites",null,"AllyIdle");
         hook(typeof(SuperFantasyKingdom.Tavern.TavernSaveManager),"Load",null,"ReadTavern");
         hook(typeof(SuperFantasyKingdom.Tavern.TavernUnits),"SetUnit",null,"TavernAppearance");
         hook(typeof(CombatManager),"MonsterDeath","MonsterFell",null);
@@ -548,5 +577,91 @@ internal static partial class CampaignRules
             tips.Display(original+"\n<color=#FFDF7A>"+extra+"</color>",Vector3.zero,true);
             return false;
         }catch(Exception e){UltimateChanges.Self.Report("Unit details: "+e.Message);return true;}
+    }
+}
+
+internal static partial class CampaignRules {
+    static int BlueCost(int gold,int earned){
+        return earned<0||earned>=3||gold<=0?0:gold+3*(earned+1);
+    }
+    static ResourceType BlueMaterial(UnitBase u){
+        return u.GetRace()==RaceManager.Instance.GetRace()?u.GetMaterial():ResourceType.Ingot;
+    }
+    static int BlueQuote(UnitBase u,int earned){
+        if(earned>=3||Current.HasMode("Sandbox")||ResourceManager.Instance.IsEverythingFree())return 0;
+        var material=BlueMaterial(u);
+        int gold=u.GetRace()==RaceManager.Instance.GetRace()?8*UnitManager.Instance.GetUpgradeCost(material):10;
+        var price=new ResourceAmount(material,gold);
+        Price(u,ref price);
+        return BlueCost(price.amount,earned);
+    }
+    static Sprite blueGlyph;
+    static Sprite BlueStar(){
+        if(blueGlyph!=null)return blueGlyph;
+        var t=new Texture2D(11,11,TextureFormat.RGBA32,false);
+        t.filterMode=FilterMode.Point;t.wrapMode=TextureWrapMode.Clamp;
+        string[] pixels={".....k.....","....kwk....","....kwk....","kkkkwwwkkkk","kbwwwwwwbbk",".kbwwwbbbk.","..kbbbbbk..","..kbbdbbk..",".kbbdkdbbk.",".kbdk.kdbk.",".kkk...kkk."};
+        for(int y=0;y<11;y++)for(int x=0;x<11;x++){
+            char c=pixels[y][x];
+            t.SetPixel(x,10-y,c=='k'?new Color32(20,21,58,255):c=='w'?new Color32(126,242,255,255):c=='b'?new Color32(26,158,255,255):c=='d'?new Color32(47,65,194,255):new Color32(0,0,0,0));
+        }
+        t.Apply();return blueGlyph=Sprite.Create(t,new Rect(0,0,11,11),Vector2.one*.5f,11);
+    }
+    static void BluePanel(SuperFantasyKingdom.UI.UIUnitDetails __instance,UnitBase __0,bool __1,bool __2){
+        try{
+            var u=__0;
+            var sidebar=__instance.transform.Find("Panel/Sidebar");
+            if(sidebar==null)return;
+            var old=sidebar.Find("UC blue");
+            if(old!=null){old.name="old";old.gameObject.SetActive(false);UnityEngine.Object.Destroy(old.gameObject);}
+            if(!__1||!__2||!CustomRun||Run==null||u==null||u.IsHero()||!u.Exists()||u.IsDead()||!u.HasRanks()||u.GetRank()!=3||Companion(u)!=null||UnitManager.Instance==null||Array.IndexOf(UnitManager.Instance.GetAllUnits(),u)<0)return;
+            var native=sidebar.Find("ButtonContainer");
+            if(native==null||native.Find("ButtonLabel")==null||native.Find("Button/Cost")==null)return;
+            var panel=UnityEngine.Object.Instantiate(native,sidebar,false);
+            panel.name="UC blue";native.gameObject.SetActive(false);
+            panel.gameObject.SetActive(true);
+            var btn=panel.Find("Button").GetComponent<UnityEngine.UI.Button>();
+            btn.onClick=new UnityEngine.UI.Button.ButtonClickedEvent();
+            var header=panel.Find("Header/ButtonLabel").GetComponent<TMPro.TMP_Text>();
+            var detail=panel.Find("ButtonLabel").GetComponent<TMPro.TMP_Text>();
+            header.gameObject.SetActive(true);
+            var price=panel.Find("Button/Cost");
+            var stars=new UnityEngine.UI.Image[3];
+            for(int i=0;i<3;i++){
+                var star=new GameObject("Blue "+i,typeof(RectTransform),typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
+                star.transform.SetParent(header.transform,false);star.sprite=BlueStar();star.raycastTarget=false;
+                star.rectTransform.sizeDelta=new Vector2(18,18);star.rectTransform.anchoredPosition=new Vector2((i-1)*21,0);stars[i]=star;
+            }
+            header.text="";
+            detail.gameObject.SetActive(true);
+            detail.rectTransform.anchorMin=detail.rectTransform.anchorMax=new Vector2(.5f,0);
+            detail.rectTransform.pivot=new Vector2(.5f,1);detail.rectTransform.sizeDelta=new Vector2(170,38);
+            detail.rectTransform.anchoredPosition=new Vector2(0,-2);detail.enableAutoSizing=true;
+            detail.fontSizeMin=8;detail.fontSizeMax=14;detail.alignment=TMPro.TextAlignmentOptions.Center;
+            var state=Run;
+            Action draw=delegate{
+                var v=Record(u);int n=v==null?0:v.Blue;
+                for(int i=0;i<3;i++)stars[i].color=i<n?Color.white:new Color(.24f,.28f,.42f,1);
+                int cost=BlueQuote(u,n);var type=BlueMaterial(u);
+                string second=UCText.Czech?new[]{"Plocha +50 %","Střela navíc","Trvání +50 %"}[TrainingGroup(u)]:new[]{"Area +50%","Extra shot","Duration +50%"}[TrainingGroup(u)];
+                detail.text=n==0?UCText.Pick("Cooldown −10%","Prodleva −10 %"):n==1?second:BlueLabel(BlueFor(u),UCText.Czech);
+                btn.gameObject.SetActive(n<3);
+                if(n==3)return;
+                foreach(Transform child in price)child.gameObject.SetActive(false);
+                UIManager.DrawCosts(price,new[]{new ResourceAmount(type,cost)});
+                btn.interactable=u.CanRankUp()&&type!=ResourceType.None&&ResourceManager.Instance.GetResourceAvailableAmount(type,true)>=cost;
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(delegate{
+                    if(!CustomRun||state!=Run||u==null||u.IsDead()||!u.CanRankUp()||u.GetRank()!=3||BlueMaterial(u)!=type||Companion(u)!=null||
+                       Array.IndexOf(UnitManager.Instance.GetAllUnits(),u)<0||BlueQuote(u,n)!=cost)return;
+                    var record=Record(u,true);if(record.Blue!=n)return;
+                    var r=ResourceManager.Instance;
+                    if(cost>0&&(r.GetResourceAvailableAmount(type,true)<cost||!PayMaterials(cost,()=>r.GetResourceAvailableAmount(type,false),()=>ConsumeIngredients(r,type,cost),x=>r.AddResource(type,x))))return;
+                    record.Blue++;state.Dirty=true;
+                    BluePanel(__instance,u,true,true);
+                });
+            };
+            draw();
+        }catch(Exception e){UltimateChanges.Self.Report("Blue promotion: "+e.Message);}
     }
 }

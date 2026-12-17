@@ -1,14 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
+
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
-// Give the editor its own UI event routing without pausing simulation or leaving
-// game action maps active while a numeric field has focus.
 public sealed class MenuInputShield
 {
-    readonly List<EventSystem> systems=new List<EventSystem>();
+    // EventSystem.Update processes only current. Disabling native systems can also disable shared input actions.
     EventSystem original;
     GameObject editorSystem;
     bool acquired;
@@ -17,7 +15,6 @@ public sealed class MenuInputShield
         if(acquired)return;acquired=true;original=EventSystem.current;
         try
         {
-            foreach(EventSystem system in UnityEngine.Object.FindObjectsOfType<EventSystem>())if(system.enabled){systems.Add(system);system.enabled=false;}
             editorSystem=new GameObject("Ultimate Changes input",typeof(EventSystem),typeof(StandaloneInputModule));
             UnityEngine.Object.DontDestroyOnLoad(editorSystem);
             Maintain();
@@ -27,9 +24,8 @@ public sealed class MenuInputShield
     public void Maintain()
     {
         if(!acquired||editorSystem==null)return;
-        foreach(EventSystem system in UnityEngine.Object.FindObjectsOfType<EventSystem>())
-            if(system.gameObject!=editorSystem&&system.enabled){if(!systems.Contains(system))systems.Add(system);system.enabled=false;}
-        EventSystem own=editorSystem.GetComponent<EventSystem>();own.enabled=true;EventSystem.current=own;
+        var own=editorSystem.GetComponent<EventSystem>();
+        if(EventSystem.current!=own)EventSystem.current=own;
     }
     public void Release()
     {
@@ -37,9 +33,6 @@ public sealed class MenuInputShield
         var editor=editorSystem;editorSystem=null;
         try{if(editor!=null){editor.SetActive(false);UnityEngine.Object.Destroy(editor);}}
         catch(Exception ex){Debug.LogException(ex);}
-        foreach(var system in systems)try{if(system!=null)system.enabled=true;}
-        catch(Exception ex){Debug.LogException(ex);}
-        systems.Clear();
         if(original!=null&&original.isActiveAndEnabled)EventSystem.current=original;
         original=null;
     }
